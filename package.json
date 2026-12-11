@@ -1,0 +1,13 @@
+{
+  "name": "nemo-memory-cf-pages",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler pages dev ./public",
+    "db:migrate:local": "wrangler d1 migrations apply nemo-garden --local",
+    "db:migrate": "wrangler d1 migrations apply nemo-garden --remote",
+    "deploy": "wrangler pages deploy ./public"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

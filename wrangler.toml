@@ -1,0 +1,9 @@
+name = "nemo-memory"
+pages_build_output_dir = "./public"
+compatibility_date = "2026-12-11"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nemo-garden"
+database_id = "6d00a512-3035-4b48-8644-4cc42fc9960b"
+migrations_dir = "migrations"

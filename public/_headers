@@ -1,0 +1,13 @@
+# 静态资源缓存 1 天，对应 nginx 的 `location /assets/site/ { expires 1d; }`。
+/assets/site/*
+  Cache-Control: public, max-age=86400
+
+# 首页不缓存，对应 nginx 的 `location = /index.html { expires -1; }`。
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+# 注意：_headers 对 Pages Functions 的响应不生效，
+# /api/* 的 Cache-Control: no-store 由 functions/api/*.js 自己设置。
