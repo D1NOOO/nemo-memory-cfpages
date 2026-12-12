@@ -27,7 +27,7 @@
 
 前端文件里 `styles.css`、`letter-filter.js` 与原版逐字节相同；`app.js` 额外加了回忆星图底片的后台预热，并在「摸摸/玩球/喂食」预加载完成后提前触发，不必等用户滚动；`nemo-pet-video.js` 调整为 Android/其他支持 VP9 alpha 的移动浏览器走透明视频，iOS/Alook 保留 frame sheets，并让 frame canvas 按实际显示尺寸和设备像素比渲染；`nemo-gesture.js` 在 pose/视频版本号和资源 URL 之外，新增了互动资源预加载队列：页面加载后延迟 1.2s、空闲时先完整加载「摸摸」资源，完成后让「玩球」「喂食」并行加载；桌面和支持视频的移动端预取完整透明视频，iOS 预取完整 frame sheets。点击某个动作时，会抢占其他动作的后台队列，优先当前点击项。九张 720 卡片版在页面顶部不请求，等互动资源预加载完成或回忆星图滑到视口中线才换真实预览并预取解码，优先保证首屏「摸摸/玩球/喂食」资源。点星星直接命中 720 卡片版；打开灯箱时先上 720 预览，再按需加载 1080 原图替换。首屏主图压到 700w（另出 480w 响应式版本，DPR1 桌面走 480w、视网膜走 700w），九张 1080 原图重编码到 WebP q80，`index.html` 里对应把脚本版本提到 `app.js?v=10`、`letter-filter.js?v=1`；所有改过内容的图片 URL 追加 `?v=2`，避免老访客继续命中 30 天缓存里的旧大图。
 
-互动资源也做了一轮压缩：17 张 pose WebP 用 q80 重编码（1,244,736B → 942,318B），四个 WebM 用 VP9 CRF32 重编码（12,945,693B → 6,825,737B，保留 alpha），四张互动 poster 用 q80（266,578B → 165,156B）。`nemo-gesture.js` 提到 `v=16`、`nemo-pet-video.js` 提到 `v=8`，pose 图片加 `?v=2`，视频/poster 的版本号同步上调；frame sheets 重编码收益接近 0，保留原文件，避免为了几 KB 降低画质。原文件备份在 `D:\self_project\nemo-memory-cfpages-originals-20261211\poses`、`\video`、`\video\frames`。
+互动资源也做了一轮压缩：17 张 pose WebP 用 q80 重编码（1,244,736B → 942,318B），四个 WebM 用 VP9 CRF32 重编码（12,945,693B → 6,825,737B，保留 alpha），四张互动 poster 用 q80（266,578B → 165,156B）。`nemo-gesture.js` 提到 `v=16`、`nemo-pet-video.js` 提到 `v=8`，pose 图片加 `?v=2`，视频/poster 的版本号同步上调；frame sheets 重编码收益接近 0，保留原文件，避免为了几 KB 降低画质。原文件备份在仓库内 `legacy/originals-20261211/`（已在 `.gitignore` 中，不入版本库；同一份原图也可以从提交 `d74bf78` 取回，例如 `git show d74bf78:public/assets/site/poses/bow.webp > bow.webp`）。
 
 ## 目录
 
