@@ -1,19 +1,20 @@
 'use strict';
 
 const memories = [
-  { file: '605', title: '笑得眼睛弯弯', alt: 'Nemo 戴着蓝色胸背带，在车里眯起眼睛笑。', star: [450, 399], focal: '50% 42%' },
-  { file: '602', title: '太阳晒在脸上', alt: '蓝色的影子里，阳光照着穿蓝衣服的 Nemo，Nemo 闭着眼。', star: [325, 126], focal: '50% 48%' },
-  { file: '604', title: '静静望着远处', alt: '穿着蓝衣服的 Nemo 站在树荫里，望向右边。', star: [575, 126], focal: '50% 43%' },
-  { file: '603', title: '穿着蓝衣出门', alt: '从斜上方看穿着蓝衣服的 Nemo，身旁有一片蓝绿色的光。', star: [220, 293], focal: '52% 41%' },
-  { file: '606', title: '打个大大的哈欠', alt: 'Nemo 在车里张大嘴巴打哈欠，阳光照着耳朵。', star: [680, 293], focal: '46% 44%' },
-  { file: '601', title: '门边的小守候', alt: 'Nemo 在红色的门旁趴着，伸着前爪，耳朵竖起来。', star: [450, 587], focal: '48% 59%' },
-  { file: '600', title: '趴在门边', alt: '隔着门框，看见 Nemo 把下巴贴在瓷砖上。', star: [450, 189], secondary: true, focal: '42% 60%' },
-  { file: '599', title: '靠墙打个盹', alt: 'Nemo 靠着浅色墙壁，闭着眼睛打盹。', star: [367, 261], secondary: true, focal: '52% 46%' },
-  { file: '598', title: '地板上的小倒影', alt: '花布前，Nemo 趴在光亮的地板上，地面映出它的倒影。', star: [533, 261], secondary: true, focal: '54% 64%' },
+  { file: '605', title: '笑得眼睛弯弯', alt: 'Nemo 戴着蓝色胸背带，在车里眯起眼睛笑。', star: [450, 180], focal: '50% 42%' },
+  { file: '602', title: '太阳晒在脸上', alt: '蓝色的影子里，阳光照着穿蓝衣服的 Nemo，Nemo 闭着眼。', star: [252, 45], focal: '50% 48%' },
+  { file: '604', title: '静静望着远处', alt: '穿着蓝衣服的 Nemo 站在树荫里，望向右边。', star: [648, 45], focal: '50% 43%' },
+  { file: '603', title: '穿着蓝衣出门', alt: '从斜上方看穿着蓝衣服的 Nemo，身旁有一片蓝绿色的光。', star: [211, 304], focal: '52% 41%' },
+  { file: '606', title: '打个大大的哈欠', alt: 'Nemo 在车里张大嘴巴打哈欠，阳光照着耳朵。', star: [689, 304], focal: '46% 44%' },
+  { file: '601', title: '门边的小守候', alt: 'Nemo 在红色的门旁趴着，伸着前爪，耳朵竖起来。', star: [450, 580], focal: '48% 59%' },
+  { file: '600', title: '趴在门边', alt: '隔着门框，看见 Nemo 把下巴贴在瓷砖上。', star: [453, 375], secondary: true, focal: '42% 60%' },
+  { file: '599', title: '靠墙打个盹', alt: 'Nemo 靠着浅色墙壁，闭着眼睛打盹。', star: [280, 470], secondary: true, focal: '52% 46%' },
+  { file: '598', title: '地板上的小倒影', alt: '花布前，Nemo 趴在光亮的地板上，地面映出它的倒影。', star: [620, 470], secondary: true, focal: '54% 64%' },
 ];
 
-const constellationBeams = [[1, 2], [1, 3], [1, 0], [2, 0], [2, 4], [0, 5]];
-const constellationBranches = [[1, 6], [2, 6], [3, 7], [4, 8], [7, 0], [8, 0]];
+// Both ear tips meet at the brow, with a single line down to the nose.
+const constellationBeams = [[1, 3], [2, 4], [7, 5], [8, 5], [1, 0], [0, 2], [0, 6]];
+const constellationBranches = [[3, 7], [4, 8]];
 
 const byId = (id) => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -44,13 +45,15 @@ function addSkyLights() {
     flies.append(fly);
   }
   byId('fireflies').append(flies);
+}
 
+function addStarDust() {
   const dust = document.createDocumentFragment();
-  for (let i = 0; i < 94; i += 1) {
+  for (let i = 0; i < 64; i += 1) {
     const point = document.createElement('span');
     point.style.setProperty('--x', `${(i * 37.32 + 7) % 100}%`);
     point.style.setProperty('--y', `${(i * 25.87 + 9) % 100}%`);
-    point.style.setProperty('--size', `${i % 13 === 0 ? 2 : i % 3 === 0 ? 1.4 : .8}px`);
+    point.style.setProperty('--size', `${i % 13 === 0 ? 2 : 1}px`);
     point.style.setProperty('--opacity', `${.14 + (i % 7) * .075}`);
     dust.append(point);
   }
@@ -58,6 +61,7 @@ function addSkyLights() {
 }
 
 addSkyLights();
+addStarDust();
 
 const hero = document.querySelector('.hero');
 if ('IntersectionObserver' in window) {
@@ -69,6 +73,41 @@ const header = byId('site-header');
 const updateHeader = () => header.classList.toggle('is-scrolled', window.scrollY > 22);
 window.addEventListener('scroll', updateHeader, { passive: true });
 updateHeader();
+
+const themeButton = byId('theme-button');
+const night = byId('scenery');
+let day;
+// Start with the night scene in the HTML. Only a manual switch loads the daylight image.
+themeButton.addEventListener('click', async () => {
+  const dark = !document.documentElement.classList.contains('night');
+  if (!dark && !day) day = document.importNode(byId('day-scene').content, true).querySelector('picture');
+  const next = dark ? night : day;
+  const image = next.querySelector('img');
+  themeButton.disabled = true;
+  try {
+    if (image.decode) await image.decode();
+    document.querySelector('.hero-scene').replaceChildren(next);
+    document.documentElement.classList.toggle('night', dark);
+    document.querySelector('meta[name=theme-color]').content = dark ? '#111423' : '#d7eafd';
+    themeButton.title = dark ? '切换到白天' : '切换到星夜';
+    themeButton.setAttribute('aria-label', themeButton.title);
+    themeButton.querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
+    if (!reducedMotion.matches) image.animate?.([{ opacity: .5 }, { opacity: 1 }], { duration: 360 });
+  } catch {
+    if (!dark) day = undefined;
+    showNotice('暂时无法切换风景，请再试一次。');
+  } finally {
+    themeButton.disabled = false;
+  }
+});
+
+function showNotice(message) {
+  const status = byId('nemo-status');
+  status.textContent = message;
+  setTimeout(() => {
+    if (status.textContent === message) status.textContent = '在草地上陪 Nemo 一会儿';
+  }, 3600);
+}
 
 function scatterLight(container, { x, y, count = 9, spread = 80 }) {
   if (reducedMotion.matches) return;
@@ -112,7 +151,7 @@ soundButton.addEventListener('click', async () => {
   try {
     await audio.play();
   } catch (error) {
-    if (error.name !== 'AbortError') announcement.textContent = '暂时无法播放背景音乐。';
+    if (error.name !== 'AbortError') showNotice('暂时无法播放背景音乐。');
     updateSoundButton();
   }
 });
@@ -124,112 +163,34 @@ for (const event of ['playing', 'pause', 'error', 'ended']) {
 const stars = byId('memory-stars');
 const mapViewBox = byId('map-line').ownerSVGElement.viewBox.baseVal;
 const filmstrip = byId('filmstrip');
-const photo = byId('memory-photo');
-const photoOpen = byId('photo-open');
-const photoCaption = byId('photo-caption');
-const photoCount = byId('photo-count');
+const photoStack = byId('photo-stack');
 const dialog = byId('photo-dialog');
 const largePhoto = byId('lightbox-image');
-const photoPath = (memory, thumbnail = false, card = false) => `assets/site/photos/${memory.file}${thumbnail ? '-thumb' : card ? '-card' : ''}.webp?v=2`;
-const blankPixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const photoPath = (memory, variant = '') => `assets/site/photos/${memory.file}${variant}.webp?v=3`;
 const formattedCount = (index) => `${String(index + 1).padStart(2, '0')} / ${String(memories.length).padStart(2, '0')}`;
+const album = byId('memories');
+for (const link of document.querySelectorAll('a[href="#memories"]')) {
+  link.addEventListener('click', loadAlbum);
+}
+const slideshow = byId('slideshow');
+const zoomButton = byId('zoom-photo');
+const viewport = largePhoto.parentElement;
 let currentMemory = 0;
+let slideTimer;
+let albumLoaded = false;
 
-// 等回忆星图滑到视口中线，或摸摸/玩球/喂食预加载完成，再在后台提前下载并解码 720 卡片版：
-// 不和互动资源抢带宽，点星星时又已经备好。
-const preloadedPhotos = new Map();
-let photoWarmupStarted = false;
-
-function preloadPhoto(memory) {
-  const source = photoPath(memory, false, true);
-  const cached = preloadedPhotos.get(source);
-  if (cached) return cached;
-
-  const image = new Image();
-  image.decoding = 'async';
-  if ('fetchPriority' in image) image.fetchPriority = 'low';
-
-  let ready;
-  if (typeof image.decode === 'function') {
-    image.src = source;
-    ready = image.decode().catch(() => {});
-  } else {
-    ready = new Promise((resolve) => {
-      image.addEventListener('load', resolve, { once: true });
-      image.addEventListener('error', resolve, { once: true });
-      image.src = source;
-    });
-  }
-
-  const entry = { image, ready };
-  preloadedPhotos.set(source, entry);
-  return entry;
+function setSlideshow(playing) {
+  clearInterval(slideTimer);
+  slideTimer = undefined;
+  slideshow.setAttribute('aria-pressed', String(playing));
+  slideshow.title = playing ? '暂停播放' : '自动播放相册';
+  slideshow.setAttribute('aria-label', slideshow.title);
+  slideshow.querySelector('use').setAttribute('href', playing ? '#i-pause' : '#i-play');
+  if (playing) slideTimer = setInterval(() => selectMemory(currentMemory + 1, true), 4200);
 }
 
-function warmMemoryPhotos() {
-  if (photoWarmupStarted) return;
-  photoWarmupStarted = true;
-
-  // 到这一刻才把缩略图的占位像素换成真实预览，首图照常由 img 自己加载。
-  thumbnails.forEach((button, index) => {
-    const preview = button.querySelector('img');
-    if (preview) preview.src = photoPath(memories[index], true);
-  });
-
-  const connection = navigator.connection;
-  const frugal = Boolean(connection?.saveData) || /(^|-)2g$/.test(connection?.effectiveType ?? '');
-  const order = [
-    currentMemory,
-    (currentMemory + 1) % memories.length,
-    (currentMemory - 1 + memories.length) % memories.length,
-    ...memories.map((_, index) => index),
-  ].filter((index, position, list) => list.indexOf(index) === position);
-  const pending = frugal ? order.slice(0, 3) : order;
-
-  let cursor = 0;
-  const lane = () => {
-    const index = pending[cursor];
-    if (index === undefined) return;
-    cursor += 1;
-    preloadPhoto(memories[index]).ready.then(lane);
-  };
-  for (let laneCount = 0; laneCount < Math.min(3, pending.length); laneCount += 1) lane();
-}
-
-function startPhotoWarmup() {
-  const section = byId('memories');
-  const warmupLine = .5; // 星图顶部越过视口中线（50%）才开始预取
-  const reached = () => section.getBoundingClientRect().top <= window.innerHeight * warmupLine;
-  const actionsReady = () => document.documentElement.dataset.nemoActionsReady === 'true';
-
-  if (reached() || actionsReady()) {
-    warmMemoryPhotos();
-    return;
-  }
-
-  let frame = 0;
-  const cleanup = () => {
-    window.removeEventListener('scroll', queue);
-    window.removeEventListener('resize', queue);
-    window.removeEventListener('nemo:actions-ready', onActionsReady);
-  };
-  const check = () => {
-    frame = 0;
-    if (!reached()) return;
-    cleanup();
-    warmMemoryPhotos();
-  };
-  const queue = () => {
-    if (!frame) frame = requestAnimationFrame(check);
-  };
-  const onActionsReady = () => {
-    cleanup();
-    warmMemoryPhotos();
-  };
-  window.addEventListener('scroll', queue, { passive: true });
-  window.addEventListener('resize', queue, { passive: true });
-  window.addEventListener('nemo:actions-ready', onActionsReady, { once: true });
-}
+slideshow.addEventListener('click', () => setSlideshow(!slideTimer));
+document.addEventListener('visibilitychange', () => { if (document.hidden) setSlideshow(false); });
 
 function makeMemoryControl(memory, index, thumbnail) {
   const control = document.createElement('button');
@@ -241,7 +202,6 @@ function makeMemoryControl(memory, index, thumbnail) {
 
   if (thumbnail) {
     const preview = document.createElement('img');
-    preview.src = blankPixel;
     preview.alt = '';
     preview.loading = 'lazy';
     preview.decoding = 'async';
@@ -257,7 +217,10 @@ function makeMemoryControl(memory, index, thumbnail) {
     control.append(rays, icon('star'));
   }
 
-  control.addEventListener('click', () => selectMemory(index, true));
+  control.addEventListener('click', () => {
+    setSlideshow(false);
+    selectMemory(index, true);
+  });
   return control;
 }
 
@@ -280,55 +243,99 @@ function lightConstellation(index, animate) {
   }
 }
 
+let photoGesture;
+
+function endPhotoGesture() {
+  if (!photoGesture) return;
+  if (viewport.hasPointerCapture(photoGesture.id)) viewport.releasePointerCapture(photoGesture.id);
+  photoGesture = undefined;
+  viewport.classList.remove('is-panning');
+}
+
+function sizeZoomedPhoto(point) {
+  if (!viewport.classList.contains('zoom') || !largePhoto.naturalWidth) return;
+  const { clientWidth: width, clientHeight: height } = viewport;
+  const fit = Math.min(width / largePhoto.naturalWidth, height / largePhoto.naturalHeight);
+  const fittedWidth = largePhoto.naturalWidth * fit;
+  const fittedHeight = largePhoto.naturalHeight * fit;
+  // Only the photo grows. The empty space around it must not become draggable.
+  largePhoto.style.width = `${2 * fittedWidth}px`;
+  const rect = viewport.getBoundingClientRect();
+  const x = point ? point.clientX - rect.left : width / 2;
+  const y = point ? point.clientY - rect.top : height / 2;
+  viewport.scrollTo(x + fittedWidth - width, y + fittedHeight - height);
+}
+
+function zoomPhoto(zoomed, point) {
+  endPhotoGesture();
+  viewport.classList.toggle('zoom', zoomed);
+  zoomButton.setAttribute('aria-pressed', String(zoomed));
+  zoomButton.title = zoomed ? '还原大小' : '放大细节';
+  zoomButton.setAttribute('aria-label', zoomButton.title);
+  if (zoomed) sizeZoomedPhoto(point);
+  else largePhoto.style.removeProperty('width');
+}
+
+largePhoto.addEventListener('load', () => sizeZoomedPhoto());
+window.addEventListener('resize', () => sizeZoomedPhoto());
+
 function renderLargePhoto() {
   const memory = memories[currentMemory];
-  const index = currentMemory;
-  const preview = photoPath(memory, false, true);
-  const full = photoPath(memory);
-  // 先上 720 卡片版，1080 原图解码完再无缝替换；慢网也不会开灯箱先白屏。
-  largePhoto.src = preview;
+  zoomPhoto(false);
+  largePhoto.src = photoPath(memory);
   largePhoto.alt = memory.alt;
   byId('lightbox-caption').textContent = memory.title;
   byId('lightbox-count').textContent = formattedCount(currentMemory);
+}
 
-  const image = new Image();
-  image.decoding = 'async';
-  let ready;
-  if (typeof image.decode === 'function') {
-    image.src = full;
-    ready = image.decode();
-  } else {
-    ready = new Promise((resolve) => {
-      image.onload = resolve;
-      image.onerror = resolve;
-      image.src = full;
-    });
-  }
-  ready.then(() => {
-    if (currentMemory === index) largePhoto.src = full;
-  }).catch(() => {});
+// Each memory keeps its own element and decoded photo while it moves through the stack.
+const printTemplate = byId('photo-print').content.firstElementChild;
+const prints = memories.map((memory, index) => {
+  const card = printTemplate.cloneNode(true);
+  card.dataset.index = index;
+  card.style.setProperty('--focal', memory.focal);
+  card.querySelector('img').alt = memory.alt;
+  card.querySelector('.photo-title').textContent = memory.title;
+  card.querySelector('.photo-count').textContent = formattedCount(index);
+  card.addEventListener('click', () => {
+    setSlideshow(false);
+    if (index === currentMemory) {
+      dialog.showModal();
+      renderLargePhoto();
+    } else {
+      selectMemory(index, true);
+    }
+  });
+  return card;
+});
+photoStack.append(...prints);
+
+function renderPhotoStack() {
+  // Clamp the three-photo window at both ends. Only the navigation wraps.
+  const first = Math.max(0, Math.min(currentMemory - 1, prints.length - 3));
+  photoStack.dataset.front = currentMemory - first;
+  prints.forEach((card, index) => {
+    const slot = index - first;
+    card.hidden = slot < 0 || slot > 2;
+    if (card.hidden) {
+      card.removeAttribute('aria-current');
+      return;
+    }
+    const selected = index === currentMemory;
+    const memory = memories[index];
+    card.dataset.slot = slot;
+    card.setAttribute('aria-current', String(selected));
+    card.setAttribute('aria-label', `${selected ? '放大' : '查看'}第 ${index + 1} 张照片，${memory.title}`);
+    const image = card.querySelector('img');
+    image.fetchPriority = selected ? 'high' : 'low';
+    if (!image.hasAttribute('src')) image.src = photoPath(memory);
+  });
 }
 
 function selectMemory(index, notify = false) {
   currentMemory = (index + memories.length) % memories.length;
   const memory = memories[currentMemory];
-  const source = photoPath(memory, false, true);
-
-  if (photo.getAttribute('src') !== source) {
-    photo.classList.add('has-changed');
-    photo.src = source;
-  }
-
-  // 预热过的底片已经解码好，换图立即上屏，不会闪白。
-  const warmed = preloadedPhotos.get(source);
-  if (warmed) warmed.ready.then(() => photo.decode?.()).catch(() => {});
-
-  photo.alt = memory.alt;
-  photo.style.setProperty('--focal', memory.focal);
-  photoOpen.setAttribute('aria-label', `放大照片，${memory.title}`);
-  photoCaption.textContent = memory.title;
-  photoCount.textContent = formattedCount(currentMemory);
-  photoCount.setAttribute('aria-label', `第 ${currentMemory + 1} 张，共 ${memories.length} 张`);
+  renderPhotoStack();
 
   for (const controls of [starButtons, thumbnails]) {
     controls.forEach((button, i) => button.setAttribute('aria-pressed', String(i === currentMemory)));
@@ -346,12 +353,29 @@ function selectMemory(index, notify = false) {
   }
 }
 
-photo.addEventListener('animationend', () => photo.classList.remove('has-changed'));
-selectMemory(0);
-startPhotoWarmup();
+function loadAlbum() {
+  if (albumLoaded) return;
+  albumLoaded = true;
+  const portrait = byId('star-portrait');
+  portrait.src = portrait.dataset.src;
+  thumbnails.forEach((button, i) => {
+    button.querySelector('img').src = photoPath(memories[i], '-thumb');
+  });
+  selectMemory(currentMemory);
+}
+
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) loadAlbum();
+    else if (slideTimer) setSlideshow(false);
+  }, { rootMargin: '0px 0px -12%' }).observe(album);
+} else loadAlbum();
 
 for (const button of document.querySelectorAll('[data-memory-step]')) {
-  button.addEventListener('click', () => selectMemory(currentMemory + Number(button.dataset.memoryStep), true));
+  button.addEventListener('click', () => {
+    setSlideshow(false);
+    selectMemory(currentMemory + Number(button.dataset.memoryStep), true);
+  });
 }
 
 function arrowDirection(key) {
@@ -360,49 +384,99 @@ function arrowDirection(key) {
   return 0;
 }
 
-for (const [group, controls] of [[stars, starButtons], [filmstrip, thumbnails]]) {
+for (const [group, controls] of [[stars, starButtons], [filmstrip, thumbnails], [photoStack, prints]]) {
   group.addEventListener('keydown', (event) => {
     if (!event.target.matches('button[data-index]')) return;
     const direction = arrowDirection(event.key);
     if (!direction) return;
     event.preventDefault();
+    setSlideshow(false);
     selectMemory(Number(event.target.dataset.index) + direction, true);
     controls[currentMemory].focus({ preventScroll: true });
   });
 }
 
-photoOpen.addEventListener('click', () => {
-  renderLargePhoto();
-  dialog.showModal();
-});
-
 byId('close-photo').addEventListener('click', () => dialog.close());
-dialog.addEventListener('close', () => photoOpen.focus({ preventScroll: true }));
+dialog.addEventListener('close', () => {
+  zoomPhoto(false);
+  prints[currentMemory].focus({ preventScroll: true });
+});
 dialog.addEventListener('click', (event) => {
   if (event.target === dialog) {
     const bounds = dialog.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
   }
 });
-dialog.addEventListener('keydown', (event) => {
+// WebKit may move focus to the document after tapping the photo.
+document.addEventListener('keydown', (event) => {
+  if (!dialog.open || event.defaultPrevented) return;
   const direction = arrowDirection(event.key);
   if (!direction) return;
   event.preventDefault();
   selectMemory(currentMemory + direction, true);
 });
 
-let swipeStart;
-largePhoto.addEventListener('pointerdown', (event) => {
-  if (event.pointerType === 'touch' && event.isPrimary) swipeStart = { x: event.clientX, y: event.clientY };
+function swipeMemory(dx, dy) {
+  if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.35) return false;
+  setSlideshow(false);
+  selectMemory(currentMemory - Math.sign(dx), true);
+  return true;
+}
+
+let stackPress;
+photoStack.addEventListener('pointerdown', (event) => {
+  stackPress = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : undefined;
 });
-largePhoto.addEventListener('pointercancel', () => { swipeStart = undefined; });
-largePhoto.addEventListener('pointerup', (event) => {
-  if (!swipeStart) return;
-  const dx = event.clientX - swipeStart.x;
-  const dy = event.clientY - swipeStart.y;
-  swipeStart = undefined;
-  if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.35) selectMemory(currentMemory - Math.sign(dx), true);
+photoStack.addEventListener('pointercancel', () => { stackPress = undefined; });
+photoStack.addEventListener('pointerup', (event) => {
+  if (!stackPress) return;
+  const changed = swipeMemory(event.clientX - stackPress.x, event.clientY - stackPress.y);
+  stackPress = undefined;
+  if (!changed) return;
+  // A touch swipe can also synthesize a click on the photo.
+  const suppress = (click) => click.stopImmediatePropagation();
+  photoStack.addEventListener('click', suppress, { capture: true, once: true });
+  setTimeout(() => photoStack.removeEventListener('click', suppress, true), 300);
 });
+
+zoomButton.addEventListener('click', () => zoomPhoto(!viewport.classList.contains('zoom')));
+// Decide once at pointerup. Touch browsers may omit a click after panning, or send one after a drag.
+viewport.addEventListener('pointerdown', (event) => {
+  if (!event.isPrimary || event.button !== 0) {
+    endPhotoGesture();
+    return;
+  }
+  viewport.setPointerCapture(event.pointerId);
+  photoGesture = {
+    id: event.pointerId, x: event.clientX, y: event.clientY,
+    left: viewport.scrollLeft, top: viewport.scrollTop,
+    zoomed: viewport.classList.contains('zoom'), moved: false,
+  };
+});
+viewport.addEventListener('pointermove', (event) => {
+  if (event.pointerId !== photoGesture?.id) return;
+  const dx = event.clientX - photoGesture.x;
+  const dy = event.clientY - photoGesture.y;
+  if (!photoGesture.moved && Math.hypot(dx, dy) < 5) return;
+  photoGesture.moved = true;
+  if (!photoGesture.zoomed) return;
+  viewport.classList.add('is-panning');
+  viewport.scrollTo(photoGesture.left - dx, photoGesture.top - dy);
+});
+viewport.addEventListener('pointerup', (event) => {
+  if (event.pointerId !== photoGesture?.id) return;
+  const { x, y, moved, zoomed } = photoGesture;
+  endPhotoGesture();
+  const dx = event.clientX - x;
+  const dy = event.clientY - y;
+  if (!moved && Math.hypot(dx, dy) < 5) zoomPhoto(!zoomed, event);
+  else if (!zoomed) swipeMemory(dx, dy);
+});
+for (const type of ['pointercancel', 'lostpointercapture']) {
+  viewport.addEventListener(type, (event) => {
+    if (event.pointerId === photoGesture?.id) endPhotoGesture();
+  });
+}
 
 const letterPrefix = 'nemo.garden.letter.';
 const letterForm = byId('letter-form');
@@ -605,6 +679,37 @@ const remembranceStatus = byId('remembrance-status');
 const remembranceCount = byId('remembrance-count');
 const remembranceNumber = new Intl.NumberFormat('zh-CN');
 let remembrance;
+const hugButton = byId('hug-button');
+hugButton.addEventListener('click', () => sendHug(hugButton));
+
+function sendHug(originButton = remembranceButton) {
+  const stage = byId('nemo-stage');
+  const arrive = () => stage.dispatchEvent(new Event('nemo:hug'));
+  if (reducedMotion.matches || hero.classList.contains('is-outside')) {
+    arrive();
+    return;
+  }
+  const origin = originButton.getBoundingClientRect();
+  const dog = stage.getBoundingClientRect();
+  const x = origin.left + origin.width / 2;
+  const y = origin.top + origin.height / 2;
+  const dx = dog.left + dog.width * .5 - x;
+  const dy = dog.top + dog.height * .3 - y;
+  const heart = icon('heart');
+  heart.classList.add('affection-heart');
+  heart.style.left = x - 15 + 'px';
+  heart.style.top = y + scrollY - 15 + 'px';
+  document.body.append(heart);
+  const trip = heart.animate([
+    { transform: 'scale(.5)', opacity: 0 },
+    { transform: `translate(${dx * .4}px, ${dy * .4 - 75}px) scale(1.2) rotate(-15deg)`, opacity: 1, offset: .45 },
+    { transform: `translate(${dx}px, ${dy}px) scale(.7)`, opacity: .9 }
+  ], { duration: 920, easing: 'ease-in-out' });
+  trip.onfinish = () => {
+    heart.remove();
+    arrive();
+  };
+}
 
 async function updateRemembrance(send = false) {
   remembranceButton.setAttribute('aria-disabled', 'true');
@@ -625,8 +730,12 @@ async function updateRemembrance(send = false) {
       throw new Error('Invalid remembrance count');
     }
     remembrance = state;
+    hugButton.hidden = !state.remembered;
     remembranceCount.textContent = remembranceNumber.format(state.count);
-    if (send && state.remembered) scatterLight(byId('remembrance-glow'), { x: 50, y: 50, count: 7, spread: 52 });
+    if (send && state.remembered) {
+      scatterLight(byId('remembrance-glow'), { x: 50, y: 50, count: 7, spread: 52 });
+      sendHug();
+    }
   } catch {
     remembranceStatus.textContent = send ? '暂时无法送出思念，请稍后重试。' : '暂时无法读取思念数。';
   } finally {

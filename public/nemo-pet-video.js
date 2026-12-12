@@ -21,9 +21,8 @@ const NEMO_SHEET_ROWS = 3;
 const NEMO_OPENING_FRAMES = NEMO_SHEET_COLUMNS * NEMO_OPENING_ROWS;
 const NEMO_SHEET_FRAMES = NEMO_SHEET_COLUMNS * NEMO_SHEET_ROWS;
 const NEMO_FRAME_COUNT = NEMO_FRAME_RATE * NEMO_CLIP_DURATION;
-const NEMO_FRAME_VERSION = 9;
+const NEMO_FRAME_VERSION = 10;
 const NEMO_SHEETS_AHEAD = 2;
-const nemoOpenings = new Map();
 
 function createNemoVideo() {
   const { userAgent, platform, maxTouchPoints } = navigator;
@@ -72,9 +71,18 @@ function loadNemoSource(video, source, signal) {
   }
   return new Promise((resolve) => {
     if (signal.aborted) return resolve(false);
-    const timeout = setTimeout(failed, 1400);
+    // A cold download can take longer than the first frame on a replay.
+    // Give it time while data is arriving, with a hard limit for stalled decoders.
+    const timeout = setTimeout(failed, 12000);
+    let stalled;
+    function progress() {
+      clearTimeout(stalled);
+      stalled = setTimeout(failed, 4500);
+    }
     function complete(ready) {
       clearTimeout(timeout);
+      clearTimeout(stalled);
+      video.removeEventListener('progress', progress);
       video.removeEventListener('loadeddata', loaded);
       video.removeEventListener('error', failed);
       signal.removeEventListener('abort', aborted);
@@ -86,6 +94,8 @@ function loadNemoSource(video, source, signal) {
       complete(false);
       unloadNemoVideo(video);
     }
+    progress();
+    video.addEventListener('progress', progress);
     video.addEventListener('loadeddata', loaded);
     video.addEventListener('error', failed);
     signal.addEventListener('abort', aborted, { once: true });
@@ -164,7 +174,7 @@ async function readNemoSheet(url, { signal, priority, timeout }) {
 }
 
 async function loadNemoSheet(name, index, options) {
-  const url = `assets/site/video/frames/${name}-${index}.webp?v=${NEMO_FRAME_VERSION}`;
+  const url = `assets/site/video/frames-hd/${name}-${index}.webp?v=${NEMO_FRAME_VERSION}`;
   const image = await readNemoSheet(url, options);
   if (!image) return;
   const width = image.naturalWidth ?? image.width;
@@ -176,28 +186,16 @@ async function loadNemoSheet(name, index, options) {
   image.close?.();
 }
 
-async function warmNemoOpening(name) {
-  if (nemoOpenings.has(name)) return;
-  const sheet = await loadNemoSheet(name, 0, { priority: 'low', timeout: 2500 });
-  if (!sheet) return;
-  if (nemoOpenings.has(name)) {
-    sheet.image.close?.();
-    return;
-  }
-  nemoOpenings.set(name, sheet);
-  return sheet;
-}
-
-async function loadNemoFrames(name, signal, { time = 0, recovering = false } = {}) {
+async function loadNemoFrames(name, signal, time = 0) {
   const indexAt = (t) => Math.min(Math.floor(t * NEMO_FRAME_RATE), NEMO_FRAME_COUNT - 1);
   const sheetAt = (frame) => frame < NEMO_OPENING_FRAMES ? 0 : 1 + Math.floor((frame - NEMO_OPENING_FRAMES) / NEMO_SHEET_FRAMES);
   const lastSheet = sheetAt(NEMO_FRAME_COUNT - 1);
 
-  async function loadSheet(index, retry) {
-    const options = { signal, priority: 'high', timeout: retry ? 4000 : 2000 };
-    const attempts = retry ? 2 : 1;
-    for (let attempt = 0; attempt < attempts && !signal.aborted; attempt += 1) {
-      const sheet = await loadNemoSheet(name, index, options);
+  // Use a single resolution for the whole action, including retries. A network
+  // estimate can change between the first click and replay even on the same Wi-Fi.
+  async function loadSheet(index) {
+    for (let attempt = 0; attempt < 2 && !signal.aborted; attempt += 1) {
+      const sheet = await loadNemoSheet(name, index, { signal, priority: 'high', timeout: 6000 });
       if (sheet && !signal.aborted) return sheet;
       sheet?.image.close?.();
     }
@@ -205,10 +203,12 @@ async function loadNemoFrames(name, signal, { time = 0, recovering = false } = {
   }
 
   let current = sheetAt(indexAt(time));
-  const warmed = current === 0 ? nemoOpenings.get(name) : undefined;
-  const first = warmed ?? await loadSheet(current, recovering);
-  if (!first || signal.aborted) return;
-  if (current === 0 && !nemoOpenings.has(name)) nemoOpenings.set(name, first);
+  const first = await loadSheet(current);
+  if (!first) return;
+  if (signal.aborted) {
+    first.image.close?.();
+    return;
+  }
 
   const sheets = new Map([[current, { data: first }]]);
   let queuedThrough = current;
@@ -218,7 +218,7 @@ async function loadNemoFrames(name, signal, { time = 0, recovering = false } = {
     while (queuedThrough < lastSheet && queuedThrough < current + NEMO_SHEETS_AHEAD) {
       const index = ++queuedThrough;
       const sheet = {};
-      queue = queue.then((ready) => ready && !signal.aborted ? loadSheet(index, true) : null).then((data) => {
+      queue = queue.then((ready) => ready && !signal.aborted ? loadSheet(index) : null).then((data) => {
         sheet.data = data;
         return Boolean(data);
       });
@@ -235,7 +235,7 @@ async function loadNemoFrames(name, signal, { time = 0, recovering = false } = {
     if (!sheet.data) return sheet.ready;
     if (index !== current) {
       const old = sheets.get(current).data;
-      if (old !== nemoOpenings.get(name)) old.image.close?.();
+      old.image.close?.();
       sheets.delete(current);
       current = index;
       bufferAhead();
@@ -244,6 +244,12 @@ async function loadNemoFrames(name, signal, { time = 0, recovering = false } = {
     return { ...sheet.data, slot };
   }
 
+  signal.addEventListener('abort', () => {
+    for (const { data } of sheets.values()) {
+      data?.image.close?.();
+    }
+    sheets.clear();
+  }, { once: true });
   bufferAhead();
   return { frameAt };
 }
@@ -258,15 +264,12 @@ function createNemoFrameRenderer(canvas) {
   return (frame, displayWidth, displayHeight) => {
     if (context.isContextLost?.()) return false;
     const { image, slot, width: w, height: h } = frame;
-    // Frame sheets are small; rendering them into a 240px backing store and then
-    // CSS-upscaling them double-softens the result on high-DPR phones. Match the
-    // canvas to its displayed size (capped at 3x DPR) and let one high-quality
-    // drawImage do the scaling instead.
+    // Match the display without allocating pixels beyond the source resolution.
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const cssWidth = Number.isFinite(displayWidth) && displayWidth > 0 ? displayWidth : w;
     const cssHeight = Number.isFinite(displayHeight) && displayHeight > 0 ? displayHeight : h;
-    const targetWidth = Math.max(1, Math.round(cssWidth * dpr));
-    const targetHeight = Math.max(1, Math.round(cssHeight * dpr));
+    const targetWidth = Math.min(w, Math.max(1, Math.round(cssWidth * dpr)));
+    const targetHeight = Math.min(h, Math.max(1, Math.round(cssHeight * dpr)));
     if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
       canvas.width = targetWidth;
       canvas.height = targetHeight;
