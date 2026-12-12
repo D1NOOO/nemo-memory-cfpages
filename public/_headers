@@ -1,13 +1,45 @@
-# 静态资源缓存 1 天，对应 nginx 的 `location /assets/site/ { expires 1d; }`。
-/assets/site/*
-  Cache-Control: public, max-age=86400
-
-# 首页不缓存，对应 nginx 的 `location = /index.html { expires -1; }`。
+# 首页不缓存，保证每次拿到最新 HTML。
 /
   Cache-Control: no-cache
 
 /index.html
   Cache-Control: no-cache
+
+# 版本化的根脚本/CSS：一年 immutable。改文件必须同时改 HTML 里的 ?v=。
+/styles.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/app.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/nemo-gesture.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/nemo-pet-video.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/letter-filter.js
+  Cache-Control: public, max-age=31536000, immutable
+
+# 字体基本不变，一年。
+/assets/site/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 图片/视频/pose 保留替换余地：30 天。
+/assets/site/art/*
+  Cache-Control: public, max-age=2592000
+
+/assets/site/photos/*
+  Cache-Control: public, max-age=2592000
+
+/assets/site/video/*
+  Cache-Control: public, max-age=2592000
+
+/assets/site/poses/*
+  Cache-Control: public, max-age=2592000
+
+/assets/site/audio/*
+  Cache-Control: public, max-age=2592000
 
 # 注意：_headers 对 Pages Functions 的响应不生效，
 # /api/* 的 Cache-Control: no-store 由 functions/api/*.js 自己设置。

@@ -12,15 +12,15 @@ function installNemoActivities(stage, hero, reducedMotion) {
   const feedStillTime = 4.45;
   const feedReply = '食盆放在 Nemo 跟前了';
   const clips = {
-    pet: { source: 'pet-reaction', version: 6, pose: 'petRest',
+    pet: { source: 'pet-reaction', version: 7, pose: 'petRest',
       opening: 'Nemo 趴在草地上，等你摸摸', beat: 3.4,
       props: (time, manual) => ({ hand: petVideoHand(time, manual) }) },
-    play: { source: 'play-tennis', version: 3, pose: 'playFrame',
+    play: { source: 'play-tennis', version: 4, pose: 'playFrame',
       assets: ['playFrame'], stillTime: 0, opening: 'Nemo 低头看向网球', reply: 'Nemo 伸出前爪拨了拨网球', beat: 2.5 },
-    feed: { source: 'feed-reaction', version: 2, pose: 'feedFrame',
+    feed: { source: 'feed-reaction', version: 3, pose: 'feedFrame',
       assets: ['feedFrame', 'feedingBowl', 'sleeve'], stillTime: feedStillTime, opening: 'Nemo 转头看向食盆',
       beat: feedLandTime, reply: feedReply, props: feedVideoProps },
-    walk: { source: 'walk-reaction', pose: 'walkFrame',
+    walk: { source: 'walk-reaction', version: 1, pose: 'walkFrame',
       assets: ['walkFrame'], stillTime: 2.4, opening: 'Nemo 起身走了几步', reply: 'Nemo 转了个身，慢慢走回来', beat: 2.58 },
   };
   for (const clip of Object.values(clips)) {
@@ -67,10 +67,10 @@ function installNemoActivities(stage, hero, reducedMotion) {
     bow: { h: 832 }, pounce: { h: 756 },
     lie: { h: 756, crown: [.24, .15] },
     nap: { h: 456, crown: [.23, .27] },
-    petRest: { url: 'assets/site/video/pet-rest.webp?v=6', h: NEMO_PET_CLIP.height, ratio: 672 / 510, floorOffset: NEMO_PET_CLIP.floorOffset },
-    playFrame: { url: 'assets/site/video/play-frame.webp?v=3', h: 1080, ratio: 1, floorOffset: 44, pivot: .39 },
-    feedFrame: { url: 'assets/site/video/feed-frame.webp?v=2', h: 1208, ratio: 1, floorOffset: 19, pivot: .566 },
-    walkFrame: { url: 'assets/site/video/walk-frame.webp', h: 1208, ratio: 1, floorOffset: 19, pivot: .566 },
+    petRest: { url: 'assets/site/video/pet-rest.webp?v=7', h: NEMO_PET_CLIP.height, ratio: 672 / 510, floorOffset: NEMO_PET_CLIP.floorOffset },
+    playFrame: { url: 'assets/site/video/play-frame.webp?v=4', h: 1080, ratio: 1, floorOffset: 44, pivot: .39 },
+    feedFrame: { url: 'assets/site/video/feed-frame.webp?v=3', h: 1208, ratio: 1, floorOffset: 19, pivot: .566 },
+    walkFrame: { url: 'assets/site/video/walk-frame.webp?v=2', h: 1208, ratio: 1, floorOffset: 19, pivot: .566 },
     sleeve: { url: 'assets/site/art/petting-hand.webp?v=2', ratio: 1320 / 375, anchor: [.033, .635] },
     feedingBowl: { url: 'assets/site/art/feeding-bowl.webp?v=2' },
     reach: { anchor: [.13, .84] }, cup: { anchor: [.16, .82] },
@@ -128,6 +128,8 @@ function installNemoActivities(stage, hero, reducedMotion) {
   let visible = true;
   let drag;
   let warming = false;
+  let actionPreload;
+  const preloadedActions = new Set();
 
   function ease(from, to, value) {
     const x = progress(from, to, value);
@@ -136,7 +138,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
 
   function imageURL(name) {
     if (name === 'sit') return portraitArt.currentSrc || portraitArt.src;
-    return drawings[name].url || 'assets/site/poses/' + name + '.webp';
+    return drawings[name].url || 'assets/site/poses/' + name + '.webp?v=2';
   }
 
   function load(name, priority) {
@@ -234,15 +236,21 @@ function installNemoActivities(stage, hero, reducedMotion) {
 
   function paint(shot, now) {
     const { a, x = center, floor = baseline, ball, bowl, hand, video, frame } = shot;
-    if (scene && frame && !drawFrame?.(frame)) return false;
-    lastPaint = shot;
-    lastPaintAt = now;
-    if (!scene) return;
+    if (!scene) {
+      lastPaint = shot;
+      lastPaintAt = now;
+      return;
+    }
     const box = poseBox(a, x, floor);
     const showingVideo = video && (!video.hidden || (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !video.seeking));
     const showingFrames = Boolean(frame);
+    if (showingFrames) {
+      placeClip(frameCanvas, box);
+      if (!drawFrame || !drawFrame(frame, box.w * scene.scale, box.h * scene.scale)) return false;
+    }
+    lastPaint = shot;
+    lastPaintAt = now;
     if (showingVideo) placeClip(video, box);
-    if (showingFrames) placeClip(frameCanvas, box);
     for (const node of videos) {
       const hidden = node !== video || !showingVideo;
       if (node.hidden !== hidden) node.hidden = hidden;
@@ -457,6 +465,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     }
     schedule();
     scheduleOpeningWarmup();
+    scheduleActionPreload();
   }
 
   async function showStill(run) {
@@ -483,7 +492,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
   }
 
   function scheduleOpeningWarmup() {
-    if (warming || active || !awake() || !drawFrame || clips.pet.video || navigator.connection?.saveData) return;
+    if (actionPreload || warming || active || !awake() || !drawFrame || clips.pet.video || !preloadedActions.has('pet') || navigator.connection?.saveData) return;
     warming = true;
     const warm = async () => {
       for (const control of controls) {
@@ -496,6 +505,88 @@ function installNemoActivities(stage, hero, reducedMotion) {
     };
     if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 700 });
     else setTimeout(warm, 0);
+  }
+
+  const videoURL = (clip) => 'assets/site/video/' + clip.source + '.webm' + (clip.version ? '?v=' + clip.version : '');
+  const frameURL = (source, index) => `assets/site/video/frames/${source}-${index}.webp?v=${NEMO_FRAME_VERSION}`;
+  const lastFrameSheet = 1 + Math.ceil(Math.max(0, NEMO_FRAME_COUNT - NEMO_OPENING_FRAMES) / NEMO_SHEET_FRAMES);
+
+  async function preloadAsset(url, signal) {
+    const response = await fetch(url, { signal, cache: 'default', priority: 'low' });
+    if (!response.ok) throw new Error('Could not preload ' + url);
+    await response.arrayBuffer();
+  }
+
+  async function preloadAction(kind, signal) {
+    const clip = clips[kind];
+    const tasks = [];
+    const poster = drawings[clip.pose]?.url;
+    const posterTask = poster ? preloadAsset(poster, signal).catch(() => {}) : Promise.resolve();
+    if (clip.video) {
+      tasks.push(preloadAsset(videoURL(clip), signal));
+    } else if (drawFrame) {
+      for (let index = 0; index < lastFrameSheet; index += 1) {
+        tasks.push(preloadAsset(frameURL(clip.source, index), signal));
+      }
+    }
+    if (tasks.length) await Promise.all(tasks);
+    else await posterTask;
+    void posterTask;
+  }
+
+  function scheduleActionPreload() {
+    if (actionPreload || active || !awake() || navigator.connection?.saveData) return;
+    const pending = ['pet', 'play', 'feed'].filter((kind) => !preloadedActions.has(kind));
+    if (!pending.length) return;
+    const controller = new AbortController();
+    const run = { controller, kinds: [] };
+    actionPreload = run;
+    const start = async () => {
+      if (controller.signal.aborted) return;
+      try {
+        if (pending.includes('pet')) {
+          run.kinds = ['pet'];
+          try {
+            await preloadAction('pet', controller.signal);
+            preloadedActions.add('pet');
+          } catch {}
+        }
+        const rest = pending.filter((kind) => kind !== 'pet');
+        if (rest.length && !controller.signal.aborted) {
+          run.kinds = rest;
+          await Promise.all(rest.map(async (kind) => {
+            try {
+              await preloadAction(kind, controller.signal);
+              preloadedActions.add(kind);
+            } catch {}
+          }));
+        }
+      } finally {
+        if (actionPreload === run) actionPreload = undefined;
+        if (!controller.signal.aborted) {
+          scheduleOpeningWarmup();
+          announceActionPreloadReady();
+        }
+      }
+    };
+    setTimeout(() => {
+      if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 1800 });
+      else setTimeout(start, 0);
+    }, 1200);
+  }
+
+  function prioritizeActionPreload(kind) {
+    if (!actionPreload) return;
+    if (actionPreload.kinds.includes(kind)) return;
+    actionPreload.controller.abort();
+    actionPreload = undefined;
+  }
+
+  function announceActionPreloadReady() {
+    if (document.documentElement.dataset.nemoActionsReady === 'true') return;
+    if (!['pet', 'play', 'feed'].every((kind) => preloadedActions.has(kind))) return;
+    document.documentElement.dataset.nemoActionsReady = 'true';
+    window.dispatchEvent(new CustomEvent('nemo:actions-ready'));
   }
 
   function schedule() {
@@ -688,6 +779,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
 
   async function start(kind) {
     if (kind === active?.kind) return;
+    prioritizeActionPreload(kind);
     const run = { kind, plan: plans[kind], clip: clips[kind], controller: new AbortController(),
       petAtRest: kind === 'pet' && !active && lastPaint?.a === 'nap~',
       manual: { x: 0, y: 0 }, target: { x: 0, y: 0 } };
@@ -761,6 +853,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     }
     schedule();
     scheduleOpeningWarmup();
+    scheduleActionPreload();
   }
   document.addEventListener('visibilitychange', visibilityChanged);
   reducedMotion.addEventListener('change', () => {
@@ -788,7 +881,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
   measure();
   showIdle(idlePose, performance.now());
   const loadNap = () => {
-    scheduleOpeningWarmup();
+    scheduleActionPreload();
     load('nap', 'low').then(schedule).catch(() => {});
   };
   if (document.readyState === 'complete') loadNap();

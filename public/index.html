@@ -7,11 +7,14 @@
   <meta name="description" content="一座给八岁柴犬 Nemo 的星光花园。摸摸 Nemo，翻翻一起度过的日子，也可以留下一封信。">
   <title>Nemo 的星光花园</title>
   <link rel="icon" href="assets/site/art/nemo-icon.webp" type="image/webp">
+  <link rel="preload" as="image" href="assets/site/art/meadow.webp?v=2" media="(min-width: 641px)" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/site/art/meadow-mobile.webp?v=2" media="(max-width: 640px)" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/site/art/nemo-constellation.webp?v=2" media="(max-width: 640px)" fetchpriority="high">
   <link rel="stylesheet" href="styles.css?v=9">
-  <script src="nemo-pet-video.js?v=7" defer></script>
-  <script src="nemo-gesture.js?v=11" defer></script>
-  <script src="letter-filter.js" defer></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="nemo-pet-video.js?v=8" defer></script>
+  <script src="nemo-gesture.js?v=16" defer></script>
+  <script src="letter-filter.js?v=1" defer></script>
+  <script src="app.js?v=10" defer></script>
 </head>
 <body id="top">
   <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -76,8 +79,8 @@
     <section class="hero" id="remembrance" aria-labelledby="hero-title">
       <div class="hero-scene" aria-hidden="true">
         <picture>
-          <source media="(max-width: 640px)" srcset="assets/site/art/meadow-mobile.webp">
-          <img src="assets/site/art/meadow.webp" alt="" width="1672" height="941" fetchpriority="high">
+          <source media="(max-width: 640px)" srcset="assets/site/art/meadow-mobile.webp?v=2">
+          <img src="assets/site/art/meadow.webp?v=2" alt="" width="1672" height="941" fetchpriority="high">
         </picture>
       </div>
       <div class="fireflies" id="fireflies" aria-hidden="true"></div>
@@ -102,8 +105,8 @@
           <span class="nemo-shadow" aria-hidden="true"></span>
           <button class="nemo-pet" id="nemo-pet" type="button" aria-label="摸摸 Nemo">
             <picture>
-              <source media="(pointer: coarse), (max-width: 640px)" srcset="assets/site/art/nemo-mobile.webp">
-              <img class="nemo-art" src="assets/site/art/nemo.webp" alt="" width="801" height="1140" decoding="async" fetchpriority="high">
+              <source media="(pointer: coarse), (max-width: 640px)" srcset="assets/site/art/nemo-mobile.webp?v=2">
+              <img class="nemo-art" src="assets/site/art/nemo.webp?v=2" srcset="assets/site/art/nemo-480.webp?v=2 480w, assets/site/art/nemo.webp?v=2 700w" sizes="(max-width: 640px) 480px, 26vw" alt="" width="700" height="996" decoding="async" fetchpriority="high">
             </picture>
           </button>
           <div class="nemo-motion" aria-hidden="true">
@@ -193,7 +196,7 @@
                   <stop offset="1" stop-color="#dcaeac"/>
                 </linearGradient>
                 <mask id="constellation-portrait" maskUnits="userSpaceOnUse" width="900" height="640" x="0" y="0">
-                  <image href="assets/site/art/nemo-constellation.webp" x="160" y="18" width="580" height="604"/>
+                  <image href="assets/site/art/nemo-constellation.webp?v=2" x="160" y="18" width="580" height="604"/>
                 </mask>
                 <path id="map-line" vector-effect="non-scaling-stroke"/>
               </defs>
@@ -209,7 +212,7 @@
           <div class="memory-album">
             <figure class="photo-card">
               <button class="photo-open" id="photo-open" type="button" aria-label="放大照片，笑得眼睛弯弯">
-                <img id="memory-photo" src="assets/site/photos/605.webp" alt="Nemo 戴着蓝色胸背带，在车里眯起眼睛笑。" width="1080" height="1080" loading="lazy" fetchpriority="low" decoding="async">
+                <img id="memory-photo" src="assets/site/photos/605-card.webp?v=2" alt="Nemo 戴着蓝色胸背带，在车里眯起眼睛笑。" width="720" height="720" loading="lazy" fetchpriority="low" decoding="async">
                 <span class="photo-expand" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
               </button>
               <figcaption><span id="photo-caption">笑得眼睛弯弯</span><span class="photo-count" id="photo-count" aria-label="第 1 张，共 9 张">01 / 09</span></figcaption>

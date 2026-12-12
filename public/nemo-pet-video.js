@@ -28,9 +28,11 @@ const nemoOpenings = new Map();
 function createNemoVideo() {
   const { userAgent, platform, maxTouchPoints } = navigator;
   // Alook can open its own player for a page video. iPad can identify itself as a Mac.
+  // iOS/Alook keep the frame-sheet fallback; Android and other browsers may use the
+  // higher-resolution alpha video when their decoder actually supports VP9 alpha.
   const device = userAgent + ' ' + platform;
   const touchWebKit = maxTouchPoints > 1 && (/Mac/.test(device) || CSS.supports('-webkit-touch-callout', 'none'));
-  if (matchMedia('(pointer: coarse)').matches || /\b(iPhone|iPad|iPod|Alook)\b/i.test(device) || touchWebKit) return;
+  if (/\b(iPhone|iPad|iPod|Alook)\b/i.test(device) || touchWebKit) return;
 
   const video = document.createElement('video');
   if (!video.canPlayType('video/webm; codecs="vp9"')) return;
@@ -253,12 +255,28 @@ function createNemoFrameRenderer(canvas) {
   let lastImage;
   let lastSlot;
   canvas.addEventListener('contextrestored', () => { lastImage = undefined; });
-  return (frame) => {
+  return (frame, displayWidth, displayHeight) => {
     if (context.isContextLost?.()) return false;
     const { image, slot, width: w, height: h } = frame;
+    // Frame sheets are small; rendering them into a 240px backing store and then
+    // CSS-upscaling them double-softens the result on high-DPR phones. Match the
+    // canvas to its displayed size (capped at 3x DPR) and let one high-quality
+    // drawImage do the scaling instead.
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const cssWidth = Number.isFinite(displayWidth) && displayWidth > 0 ? displayWidth : w;
+    const cssHeight = Number.isFinite(displayHeight) && displayHeight > 0 ? displayHeight : h;
+    const targetWidth = Math.max(1, Math.round(cssWidth * dpr));
+    const targetHeight = Math.max(1, Math.round(cssHeight * dpr));
+    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      lastImage = undefined;
+    }
     if (image === lastImage && slot === lastSlot) return true;
     try {
       context.globalCompositeOperation = 'copy';
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
       context.drawImage(image, slot % NEMO_SHEET_COLUMNS * w, Math.floor(slot / NEMO_SHEET_COLUMNS) * h,
         w, h, 0, 0, canvas.width, canvas.height);
     } catch {

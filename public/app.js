@@ -130,9 +130,106 @@ const photoCaption = byId('photo-caption');
 const photoCount = byId('photo-count');
 const dialog = byId('photo-dialog');
 const largePhoto = byId('lightbox-image');
-const photoPath = (memory, thumbnail = false) => `assets/site/photos/${memory.file}${thumbnail ? '-thumb' : ''}.webp`;
+const photoPath = (memory, thumbnail = false, card = false) => `assets/site/photos/${memory.file}${thumbnail ? '-thumb' : card ? '-card' : ''}.webp?v=2`;
+const blankPixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const formattedCount = (index) => `${String(index + 1).padStart(2, '0')} / ${String(memories.length).padStart(2, '0')}`;
 let currentMemory = 0;
+
+// 等回忆星图滑到视口中线，或摸摸/玩球/喂食预加载完成，再在后台提前下载并解码 720 卡片版：
+// 不和互动资源抢带宽，点星星时又已经备好。
+const preloadedPhotos = new Map();
+let photoWarmupStarted = false;
+
+function preloadPhoto(memory) {
+  const source = photoPath(memory, false, true);
+  const cached = preloadedPhotos.get(source);
+  if (cached) return cached;
+
+  const image = new Image();
+  image.decoding = 'async';
+  if ('fetchPriority' in image) image.fetchPriority = 'low';
+
+  let ready;
+  if (typeof image.decode === 'function') {
+    image.src = source;
+    ready = image.decode().catch(() => {});
+  } else {
+    ready = new Promise((resolve) => {
+      image.addEventListener('load', resolve, { once: true });
+      image.addEventListener('error', resolve, { once: true });
+      image.src = source;
+    });
+  }
+
+  const entry = { image, ready };
+  preloadedPhotos.set(source, entry);
+  return entry;
+}
+
+function warmMemoryPhotos() {
+  if (photoWarmupStarted) return;
+  photoWarmupStarted = true;
+
+  // 到这一刻才把缩略图的占位像素换成真实预览，首图照常由 img 自己加载。
+  thumbnails.forEach((button, index) => {
+    const preview = button.querySelector('img');
+    if (preview) preview.src = photoPath(memories[index], true);
+  });
+
+  const connection = navigator.connection;
+  const frugal = Boolean(connection?.saveData) || /(^|-)2g$/.test(connection?.effectiveType ?? '');
+  const order = [
+    currentMemory,
+    (currentMemory + 1) % memories.length,
+    (currentMemory - 1 + memories.length) % memories.length,
+    ...memories.map((_, index) => index),
+  ].filter((index, position, list) => list.indexOf(index) === position);
+  const pending = frugal ? order.slice(0, 3) : order;
+
+  let cursor = 0;
+  const lane = () => {
+    const index = pending[cursor];
+    if (index === undefined) return;
+    cursor += 1;
+    preloadPhoto(memories[index]).ready.then(lane);
+  };
+  for (let laneCount = 0; laneCount < Math.min(3, pending.length); laneCount += 1) lane();
+}
+
+function startPhotoWarmup() {
+  const section = byId('memories');
+  const warmupLine = .5; // 星图顶部越过视口中线（50%）才开始预取
+  const reached = () => section.getBoundingClientRect().top <= window.innerHeight * warmupLine;
+  const actionsReady = () => document.documentElement.dataset.nemoActionsReady === 'true';
+
+  if (reached() || actionsReady()) {
+    warmMemoryPhotos();
+    return;
+  }
+
+  let frame = 0;
+  const cleanup = () => {
+    window.removeEventListener('scroll', queue);
+    window.removeEventListener('resize', queue);
+    window.removeEventListener('nemo:actions-ready', onActionsReady);
+  };
+  const check = () => {
+    frame = 0;
+    if (!reached()) return;
+    cleanup();
+    warmMemoryPhotos();
+  };
+  const queue = () => {
+    if (!frame) frame = requestAnimationFrame(check);
+  };
+  const onActionsReady = () => {
+    cleanup();
+    warmMemoryPhotos();
+  };
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue, { passive: true });
+  window.addEventListener('nemo:actions-ready', onActionsReady, { once: true });
+}
 
 function makeMemoryControl(memory, index, thumbnail) {
   const control = document.createElement('button');
@@ -144,7 +241,7 @@ function makeMemoryControl(memory, index, thumbnail) {
 
   if (thumbnail) {
     const preview = document.createElement('img');
-    preview.src = photoPath(memory, true);
+    preview.src = blankPixel;
     preview.alt = '';
     preview.loading = 'lazy';
     preview.decoding = 'async';
@@ -185,21 +282,47 @@ function lightConstellation(index, animate) {
 
 function renderLargePhoto() {
   const memory = memories[currentMemory];
-  largePhoto.src = photoPath(memory);
+  const index = currentMemory;
+  const preview = photoPath(memory, false, true);
+  const full = photoPath(memory);
+  // 先上 720 卡片版，1080 原图解码完再无缝替换；慢网也不会开灯箱先白屏。
+  largePhoto.src = preview;
   largePhoto.alt = memory.alt;
   byId('lightbox-caption').textContent = memory.title;
   byId('lightbox-count').textContent = formattedCount(currentMemory);
+
+  const image = new Image();
+  image.decoding = 'async';
+  let ready;
+  if (typeof image.decode === 'function') {
+    image.src = full;
+    ready = image.decode();
+  } else {
+    ready = new Promise((resolve) => {
+      image.onload = resolve;
+      image.onerror = resolve;
+      image.src = full;
+    });
+  }
+  ready.then(() => {
+    if (currentMemory === index) largePhoto.src = full;
+  }).catch(() => {});
 }
 
 function selectMemory(index, notify = false) {
   currentMemory = (index + memories.length) % memories.length;
   const memory = memories[currentMemory];
-  const source = photoPath(memory);
+  const source = photoPath(memory, false, true);
 
   if (photo.getAttribute('src') !== source) {
     photo.classList.add('has-changed');
     photo.src = source;
   }
+
+  // 预热过的底片已经解码好，换图立即上屏，不会闪白。
+  const warmed = preloadedPhotos.get(source);
+  if (warmed) warmed.ready.then(() => photo.decode?.()).catch(() => {});
+
   photo.alt = memory.alt;
   photo.style.setProperty('--focal', memory.focal);
   photoOpen.setAttribute('aria-label', `放大照片，${memory.title}`);
@@ -225,6 +348,7 @@ function selectMemory(index, notify = false) {
 
 photo.addEventListener('animationend', () => photo.classList.remove('has-changed'));
 selectMemory(0);
+startPhotoWarmup();
 
 for (const button of document.querySelectorAll('[data-memory-step]')) {
   button.addEventListener('click', () => selectMemory(currentMemory + Number(button.dataset.memoryStep), true));
