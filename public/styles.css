@@ -505,6 +505,7 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 }
 
 .photo-stack {
+  position: relative;
   --front-width: 44%;
   --side-width: 32.5%;
   /* Spread the excess width equally over the two overlaps. */
@@ -532,7 +533,7 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
   box-shadow: 0 10px 26px #080a1354;
   touch-action: pan-y pinch-zoom;
   user-select: none;
-  transition: rotate .32s ease, translate .24s ease, box-shadow .28s;
+  transition: transform .24s ease, box-shadow .28s;
 }
 
 .photo-card[data-slot="0"] { rotate: -6deg; }
@@ -550,10 +551,28 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 }
 
 @media (hover: hover) {
-  .photo-card[aria-current="false"]:hover { translate: 0 -6px; }
+  .photo-card[aria-current="false"]:hover { transform: translateY(-6px); }
 }
 
-.photo-image { position: relative; display: block; width: 100%; aspect-ratio: 1.22; border-radius: 2px; background: #493e4c; overflow: hidden; }
+/* A departing print stays behind the next three and never takes a click. */
+.photo-card[hidden].is-leaving {
+  display: block;
+  position: absolute;
+  margin: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.photo-image {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.22;
+  border-radius: 2px;
+  background: #493e4c no-repeat var(--focal, 50% 50%) / cover;
+  overflow: hidden;
+}
+.photo-image img[hidden] { display: none; }
 .photo-image img, .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: var(--focal, 50% 50%); }
 
 .photo-expand {
@@ -580,8 +599,8 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 }
 .photo-count { color: #62505a; font: 500 1.1rem/1 var(--latin); font-variant-numeric: lining-nums; }
 .photo-title { overflow: hidden; text-overflow: ellipsis; }
-.photo-card[aria-current="false"] :is(.photo-count, .photo-expand) { display: none; }
-.photo-card[aria-current="false"] .photo-caption { min-height: 2.65rem; font-size: .9rem; justify-content: center; }
+.photo-card:not([aria-current="true"]) :is(.photo-count, .photo-expand) { display: none; }
+.photo-card:not([aria-current="true"]) .photo-caption { min-height: 2.65rem; font-size: .9rem; justify-content: center; }
 .photo-stack[data-front="0"] .photo-card[aria-current="false"] .photo-caption,
 .photo-stack[data-front="1"] [data-slot="2"] .photo-caption { padding-left: 14%; }
 .photo-stack[data-front="2"] .photo-card[aria-current="false"] .photo-caption,

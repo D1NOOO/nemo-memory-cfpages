@@ -203,7 +203,8 @@ function makeMemoryControl(memory, index, thumbnail) {
   if (thumbnail) {
     const preview = document.createElement('img');
     preview.alt = '';
-    preview.loading = 'lazy';
+    // The album itself is lazy. Once opened, every star needs a preview.
+    preview.fetchPriority = 'high';
     preview.decoding = 'async';
     control.style.setProperty('--focal', memory.focal);
     control.append(preview);
@@ -288,13 +289,20 @@ function renderLargePhoto() {
   byId('lightbox-count').textContent = formattedCount(currentMemory);
 }
 
-// Each memory keeps its own element and decoded photo while it moves through the stack.
+// Each print keeps its own photo and preview, even when it leaves the stack.
 const printTemplate = byId('photo-print').content.firstElementChild;
 const prints = memories.map((memory, index) => {
   const card = printTemplate.cloneNode(true);
   card.dataset.index = index;
   card.style.setProperty('--focal', memory.focal);
-  card.querySelector('img').alt = memory.alt;
+  const image = card.querySelector('img');
+  image.alt = memory.alt;
+  image.addEventListener('error', () => {
+    // Keep the matching preview visible instead of painting a broken image.
+    image.hidden = true;
+    if (image.getAttribute('src') === photoPath(memory)) image.src = photoPath(memory, '-card');
+  });
+  image.addEventListener('load', () => { image.hidden = false; });
   card.querySelector('.photo-title').textContent = memory.title;
   card.querySelector('.photo-count').textContent = formattedCount(index);
   card.addEventListener('click', () => {
@@ -310,9 +318,91 @@ const prints = memories.map((memory, index) => {
 });
 photoStack.append(...prints);
 
-function renderPhotoStack() {
+function loadPrint(index, priority = 'low') {
+  const image = prints[index].querySelector('img');
+  const original = photoPath(memories[index]);
+  image.fetchPriority = priority;
+  if (!image.hasAttribute('src') ||
+      (image.complete && (!image.naturalWidth || image.getAttribute('src') !== original))) {
+    image.src = original;
+  }
+}
+
+// Measure the current visual position, including any unfinished move. The
+// flex layout still decides the final size and position at every screen width.
+const printMotions = new Map();
+function printPose(card) {
+  const rect = card.getBoundingClientRect();
+  const style = getComputedStyle(card);
+  return {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+    width: parseFloat(style.width) * (parseFloat(style.scale) || 1),
+    rotate: style.rotate,
+    opacity: style.opacity,
+  };
+}
+
+function stopPrintMotion(card) {
+  printMotions.get(card)?.cancel();
+  printMotions.delete(card);
+  card.classList.remove('is-leaving');
+  card.inert = false;
+}
+
+function movePrints(before, direction) {
+  const stack = photoStack.getBoundingClientRect();
+  const step = direction * Math.min(stack.width * .13, 92);
+  const after = new Map(prints.filter(card => !card.hidden).map(card => [card, printPose(card)]));
+  const shared = [...after.keys()].some(card => before.has(card));
+
+  function play(card, frames, duration) {
+    const animation = card.animate(frames, { duration, easing: 'cubic-bezier(.28,.67,.26,1)', fill: 'both' });
+    printMotions.set(card, animation);
+    animation.onfinish = () => {
+      if (printMotions.get(card) === animation) stopPrintMotion(card);
+    };
+  }
+
+  // Tuck a departing print under the others. A jump to a completely different
+  // trio brings in just the new three, without layering two albums on screen.
+  for (const [card, from] of before) {
+    if (!shared || !card.hidden) continue;
+    card.inert = true;
+    card.classList.add('is-leaving');
+    const placement = { width: from.width + 'px', left: (from.x - stack.left - from.width / 2) + 'px', rotate: from.rotate };
+    play(card, [
+      { ...placement, translate: '0 0', scale: 1, opacity: from.opacity },
+      { ...placement, translate: `${step}px 8px`, scale: .84, opacity: 0 },
+    ], 280);
+  }
+
+  for (const [card, to] of after) {
+    const from = before.get(card);
+    const front = card.getAttribute('aria-current') === 'true';
+    const dx = from ? from.x - to.x : shared ? -step * .65 : step * .55;
+    const dy = from ? from.y - to.y : 10;
+    const scale = from ? from.width / to.width : front ? .84 : .9;
+    play(card, [
+      { translate: `${dx}px ${dy}px`, scale, rotate: from?.rotate ?? to.rotate, opacity: from?.opacity ?? 1 },
+      { translate: `${dx * .22}px ${front ? -8 : 3}px`, scale: 1 + (scale - 1) * .18, offset: .7 },
+      { translate: '0 0', scale: 1, rotate: to.rotate, opacity: 1 },
+    ], 460);
+  }
+}
+
+function renderPhotoStack(direction = 0) {
   // Clamp the three-photo window at both ends. Only the navigation wraps.
   const first = Math.max(0, Math.min(currentMemory - 1, prints.length - 3));
+  const before = new Map();
+  if (direction && !dialog.open && !reducedMotion.matches && photoStack.animate && photoStack.clientWidth) {
+    const overlapping = prints.slice(first, first + 3).some(card => !card.hidden);
+    prints.forEach((card, index) => {
+      const returning = overlapping && index >= first && index < first + 3 && printMotions.has(card);
+      if (!card.hidden || returning) before.set(card, printPose(card));
+    });
+  }
+  for (const card of printMotions.keys()) stopPrintMotion(card);
   photoStack.dataset.front = currentMemory - first;
   prints.forEach((card, index) => {
     const slot = index - first;
@@ -326,16 +416,16 @@ function renderPhotoStack() {
     card.dataset.slot = slot;
     card.setAttribute('aria-current', String(selected));
     card.setAttribute('aria-label', `${selected ? '放大' : '查看'}第 ${index + 1} 张照片，${memory.title}`);
-    const image = card.querySelector('img');
-    image.fetchPriority = selected ? 'high' : 'low';
-    if (!image.hasAttribute('src')) image.src = photoPath(memory);
+    loadPrint(index, selected ? 'high' : 'auto');
   });
+  if (before.size) movePrints(before, direction);
 }
 
 function selectMemory(index, notify = false) {
+  const previous = currentMemory;
   currentMemory = (index + memories.length) % memories.length;
   const memory = memories[currentMemory];
-  renderPhotoStack();
+  renderPhotoStack(currentMemory === previous ? 0 : Math.sign(index - previous));
 
   for (const controls of [starButtons, thumbnails]) {
     controls.forEach((button, i) => button.setAttribute('aria-pressed', String(i === currentMemory)));
@@ -359,10 +449,24 @@ function loadAlbum() {
   const portrait = byId('star-portrait');
   portrait.src = portrait.dataset.src;
   thumbnails.forEach((button, i) => {
-    button.querySelector('img').src = photoPath(memories[i], '-thumb');
+    const preview = photoPath(memories[i], '-thumb');
+    button.querySelector('img').src = preview;
+    prints[i].querySelector('.photo-image').style.backgroundImage = `url("${preview}")`;
   });
   selectMemory(currentMemory);
+  // Queue remaining originals only after entering the album, behind the
+  // visible trio. A jump between distant stars can replace all three at once.
+  if (!navigator.connection?.saveData) {
+    prints.forEach((card, i) => { if (card.hidden) loadPrint(i); });
+  }
 }
+
+function restoreVisiblePrints() {
+  if (albumLoaded && !document.hidden) renderPhotoStack();
+}
+window.addEventListener('online', restoreVisiblePrints);
+window.addEventListener('pageshow', restoreVisiblePrints);
+document.addEventListener('visibilitychange', restoreVisiblePrints);
 
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(([entry]) => {
