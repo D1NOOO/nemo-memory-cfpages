@@ -5,6 +5,10 @@
 /index.html
   Cache-Control: no-cache
 
+# 每次更新时检查动作缓存脚本，素材按各自版本复用。
+/nemo-actions-sw.js
+  Cache-Control: no-cache
+
 # 版本化的根脚本/CSS：一年 immutable。改文件必须同时改 HTML 里的 ?v=。
 /styles.css
   Cache-Control: public, max-age=31536000, immutable
@@ -25,21 +29,22 @@
 /assets/site/fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
-# 图片/视频/pose 保留替换余地：30 天。
+# 普通图片和音频保留 30 天。
 /assets/site/art/*
   Cache-Control: public, max-age=2592000
 
 /assets/site/photos/*
   Cache-Control: public, max-age=2592000
 
-/assets/site/video/*
-  Cache-Control: public, max-age=2592000
-
-/assets/site/poses/*
-  Cache-Control: public, max-age=2592000
-
 /assets/site/audio/*
   Cache-Control: public, max-age=2592000
+
+# 带版本号的动作视频、高清帧图和姿势图。更换文件时同步更新 ?v=。
+/assets/site/video/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/site/poses/*
+  Cache-Control: public, max-age=31536000, immutable
 
 # 注意：_headers 对 Pages Functions 的响应不生效，
 # /api/* 的 Cache-Control: no-store 由 functions/api/*.js 自己设置。

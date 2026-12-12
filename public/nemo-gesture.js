@@ -702,11 +702,28 @@ function installNemoActivities(stage, hero, reducedMotion) {
     }
   }
 
-  function afterPageLoad() {
-    setTimeout(() => {
-      canStartWarming = true;
-      warmActions();
-    }, 1200);
+  async function enableActionCache() {
+    try {
+      const workers = navigator.serviceWorker;
+      if (!window.isSecureContext || !workers || workers.controller) return;
+      await workers.register('/nemo-actions-sw.js');
+      if (!workers.controller) {
+        await new Promise(resolve => workers.addEventListener('controllerchange', resolve, { once: true }));
+      }
+    } catch {
+      // Still use the normal HTTP cache if service workers are blocked.
+    }
+  }
+
+  const cacheReady = enableActionCache();
+  async function afterPageLoad() {
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+    await delay(1200);
+    // Let the first installation claim this tab before prefetching. A slow
+    // worker update must never block an interaction or a returning visitor.
+    await Promise.race([cacheReady, delay(1800)]);
+    canStartWarming = true;
+    warmActions();
   }
   if (document.readyState === 'complete') afterPageLoad();
   else window.addEventListener('load', afterPageLoad, { once: true });
