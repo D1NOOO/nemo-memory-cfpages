@@ -11,8 +11,8 @@
   <link rel="preload" as="image" href="assets/site/art/meadow.webp?v=3" media="(min-width: 641px)" fetchpriority="high">
   <link rel="preload" as="image" href="assets/site/art/meadow-mobile.webp?v=3" media="(max-width: 640px)" fetchpriority="high">
   <link rel="preload" as="image" href="assets/site/art/nemo.webp?v=3" fetchpriority="high">
-  <script src="nemo-pet-video.js?v=11" defer></script>
-  <script src="nemo-gesture.js?v=19" defer></script>
+  <script src="nemo-pet-video.js?v=12" defer></script>
+  <script src="nemo-gesture.js?v=20" defer></script>
   <script src="letter-filter.js?v=1" defer></script>
   <script src="app.js?v=15" defer></script>
 </head>
@@ -134,41 +134,82 @@
             <svg id="nemo-props-layer">
               <defs>
                 <radialGradient id="nemo-ball-ink" cx="32%" cy="26%" r="72%"><stop stop-color="#b3ddd2"/><stop offset=".52" stop-color="#649da0"/><stop offset="1" stop-color="#3b566f"/></radialGradient>
-                <linearGradient id="nemo-wrist-fade"><stop offset=".78" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-                <mask id="nemo-hand-edge" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#nemo-wrist-fade)"/></mask>
+                <radialGradient id="nemo-fur-shade"><stop stop-color="#421c11" stop-opacity=".55"/><stop offset="1" stop-color="#4f2410" stop-opacity="0"/></radialGradient>
+                <!-- The joints overlap inside the skin, with a shared texture for the hand and cuff. -->
+                <clipPath id="nemo-palm-cut">
+                  <path d="M208 0H422V250H260L220 186L204 131Q188 88 208 0Z"/>
+                </clipPath>
+                <clipPath id="nemo-knuckles-cut">
+                  <path d="M99 20H232Q274 96 236 162L211 155Q164 141 124 152L99 150Z"/>
+                </clipPath>
+                <clipPath id="nemo-tips-cut">
+                  <path d="M0 25H130Q153 96 130 151L111 164V186H0Z"/>
+                </clipPath>
+                <clipPath id="nemo-thumb-cut">
+                  <path d="M130 154Q172 143 219 159Q259 170 277 136Q322 153 300 240H130Z"/>
+                </clipPath>
+                <clipPath id="nemo-cuff-cut">
+                  <path d="M386 0H499V250H382V211L407 210C420 187 425 129 402 103L386 98Z"/>
+                </clipPath>
+                <clipPath id="nemo-forearm-cut"><rect x="489" width="391" height="250"/></clipPath>
+                <linearGradient id="nemo-wrist-fade" gradientUnits="userSpaceOnUse" x1="1240" x2="1510"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+                <mask id="nemo-hand-edge" maskUnits="userSpaceOnUse" x="360" y="0" width="1170" height="250"><rect x="360" width="1170" height="250" fill="url(#nemo-wrist-fade)"/></mask>
                 <!-- Mirror the visible half of the bowl to fill in the part covered by the hand. -->
                 <clipPath id="nemo-bowl-half">
                   <path d="M0 0H201V250C146 250 105 239 82 223C63 210 55 189 55 161H0Z"/>
                 </clipPath>
-                <!-- Match the palm from the bowl art to the cuff from the petting hand. -->
-                <clipPath id="nemo-bowl-grip-skin">
-                  <path d="M545 0H350V150H320C302 150 295 157 295 168C296 184 316 196 343 199C343 220 315 233 280 244C225 258 135 251 83 229L0 285V400H545Z"/>
-                </clipPath>
-                <clipPath id="nemo-bowl-grip-cuff">
-                  <path d="M570 0H1320V375H570V314L612 315C623 298 628 266 629 236C629 199 622 168 605 154L570 147Z"/>
-                </clipPath>
+                <clipPath id="nemo-grip-cut"><path d="M402 112H548V360H307L278 249Q346 231 348 195Q378 157 402 112Z"/></clipPath>
+                <clipPath id="nemo-grip-thumb-cut"><path d="M427 110H350V150H320Q295 150 295 168C296 190 326 205 377 198Q439 220 438 171Z"/></clipPath>
+                <clipPath id="nemo-grip-fingers-cut"><path d="M333 225C291 256 175 270 82 231L0 285V334H307Q357 302 333 225Z"/></clipPath>
+                <clipPath id="nemo-open-hand-cut"><path d="M20 121H215Q299 58 350 120L411 182Q345 290 199 199Q78 237 20 194Z"/></clipPath>
               </defs>
               <g id="nemo-ball" opacity="0">
                 <circle r="36" fill="url(#nemo-ball-ink)" stroke="#315065" stroke-width="1.6"/>
                 <path d="M-30 -17C-7-20 14-14 28 20M9 -34C0-20-9 1-9 34" fill="none" stroke="#e4c794" stroke-width="4.5" opacity=".85"/>
               </g>
+              <!-- The far fingers emerge behind the rim as the palm turns up. -->
+              <g id="nemo-open-hand" opacity="0">
+                <g transform="translate(-200 -253)">
+                  <g id="nemo-far-fingers">
+                    <image id="nemo-open-hand-art" width="568" height="356" transform="translate(72 157) scale(.84 .47)" clip-path="url(#nemo-open-hand-cut)" filter="brightness(.75) saturate(.85)"/>
+                  </g>
+                </g>
+              </g>
               <g id="nemo-food-bowl" opacity="0">
                 <ellipse id="nemo-bowl-shadow" cy="-3" rx="158" ry="24" fill="url(#nemo-ground)" opacity="0"/>
                 <g transform="translate(-200 -253)">
-                  <g id="nemo-bowl-left" clip-path="url(#nemo-bowl-half)">
-                    <image id="nemo-bowl-art" width="1200" height="400"/>
-                  </g>
-                  <use href="#nemo-bowl-left" transform="translate(400 0) scale(-1 1)"/>
+                  <image data-art="feedingBowl" width="1200" height="400" clip-path="url(#nemo-bowl-half)"/>
+                  <image data-art="feedingBowl" width="1200" height="400" clip-path="url(#nemo-bowl-half)" transform="translate(400 0) scale(-1 1)"/>
                 </g>
               </g>
               <g id="nemo-bowl-grip" opacity="0">
                 <g transform="translate(-200 -253)">
-                  <use href="#nemo-bowl-art" clip-path="url(#nemo-bowl-grip-skin)"/>
-                  <image id="nemo-bowl-sleeve" width="1320" height="375" transform="translate(85 78) scale(.72)"
-                    clip-path="url(#nemo-bowl-grip-cuff)" mask="url(#nemo-hand-edge)"/>
+                  <image data-art="feedingBowl" width="1200" height="400" clip-path="url(#nemo-grip-cut)"/>
+                  <g id="nemo-grip-fingers"><image data-art="feedingBowl" width="1200" height="400" clip-path="url(#nemo-grip-fingers-cut)"/></g>
+                  <g id="nemo-grip-thumb"><image data-art="feedingBowl" width="1200" height="400" clip-path="url(#nemo-grip-thumb-cut)"/></g>
+                  <g id="nemo-bowl-sleeve">
+                    <g transform="translate(85 78) scale(1.08)" mask="url(#nemo-hand-edge)">
+                      <image data-art="sleeve" width="880" height="250" clip-path="url(#nemo-cuff-cut)"/>
+                      <image data-art="sleeve" width="880" height="250" clip-path="url(#nemo-forearm-cut)" transform="translate(489 0) scale(2.65 1) translate(-489 0)"/>
+                    </g>
+                  </g>
                 </g>
               </g>
-              <image id="nemo-hand" opacity="0" mask="url(#nemo-hand-edge)"/>
+              <g id="nemo-caress" opacity="0">
+                <ellipse id="nemo-touch-shadow" fill="url(#nemo-fur-shade)" rx="72" ry="19"/>
+                <g id="nemo-pet-palm">
+                  <image data-art="sleeve" width="880" height="250" clip-path="url(#nemo-palm-cut)"/>
+                  <g id="nemo-finger-base">
+                    <image data-art="sleeve" width="880" height="250" clip-path="url(#nemo-knuckles-cut)"/>
+                    <g id="nemo-finger-tips"><image data-art="sleeve" width="880" height="250" clip-path="url(#nemo-tips-cut)"/></g>
+                  </g>
+                  <g id="nemo-pet-thumb"><image data-art="sleeve" width="880" height="250" clip-path="url(#nemo-thumb-cut)"/></g>
+                  <g id="nemo-pet-sleeve" mask="url(#nemo-hand-edge)">
+                    <image data-art="sleeve" width="880" height="250" clip-path="url(#nemo-cuff-cut)"/>
+                    <image data-art="sleeve" width="880" height="250" clip-path="url(#nemo-forearm-cut)" transform="translate(489 0) scale(2.65 1) translate(-489 0)"/>
+                  </g>
+                </g>
+              </g>
             </svg>
           </div>
           <div class="nemo-playbar">

@@ -38,21 +38,29 @@ function installNemoActivities(stage, hero, reducedMotion) {
   const status = hero.querySelector('#nemo-status');
   const controls = [...hero.querySelectorAll('[data-nemo-action]')];
   const poseImage = find('#nemo-pose');
-  const handImage = find('#nemo-hand');
+  const caress = find('#nemo-caress');
+  const palm = find('#nemo-pet-palm');
+  const fingerBase = find('#nemo-finger-base');
+  const fingerTips = find('#nemo-finger-tips');
+  const thumb = find('#nemo-pet-thumb');
+  const sleeve = find('#nemo-pet-sleeve');
+  const contactShade = find('#nemo-touch-shadow');
   const toy = find('#nemo-ball');
   const toyShadow = find('#nemo-ball-shadow');
   const foodBowl = find('#nemo-food-bowl');
-  const bowlArt = find('#nemo-bowl-art');
   const bowlShadow = find('#nemo-bowl-shadow');
   const bowlGrip = find('#nemo-bowl-grip');
   const bowlSleeve = find('#nemo-bowl-sleeve');
+  const gripThumb = find('#nemo-grip-thumb');
+  const gripFingers = find('#nemo-grip-fingers');
+  const openHand = find('#nemo-open-hand');
+  const farFingers = find('#nemo-far-fingers');
   const shadow = find('#nemo-moving-shadow');
   const baseline = 1140;
   const center = 400;
   const topPadding = 142;
   const bottomPadding = 80;
   const feedBowlWidth = 936;
-  const sleeveWidth = 535;
   const idleMessage = status.textContent;
   const actionUnavailable = '这个动作还没加载好，可以再试一次';
   const actionInterrupted = '这次动作中断了，可以再试一次';
@@ -67,9 +75,9 @@ function installNemoActivities(stage, hero, reducedMotion) {
     petRest: { url: 'assets/site/video/pet-rest.webp?v=10', h: NEMO_PET_CLIP.height, ratio: 672 / 510, floorOffset: NEMO_PET_CLIP.floorOffset },
     playFrame: { url: 'assets/site/video/play-frame.webp?v=10', h: 1080, ratio: 1, floorOffset: 44, pivot: .39 },
     feedFrame: { url: 'assets/site/video/feed-frame.webp?v=10', h: 1208, ratio: 1, floorOffset: 19, pivot: .566 },
-    sleeve: { url: 'assets/site/art/petting-hand.webp?v=2', ratio: 1320 / 375, anchor: [.033, .635] },
+    sleeve: { url: 'assets/site/art/petting-hand.webp?v=2' },
     feedingBowl: { url: 'assets/site/art/feeding-bowl.webp?v=2' },
-    reach: { anchor: [.13, .84] }, cup: { anchor: [.16, .82] },
+    empty: {},
   };
 
   const petPoses = [[0, 'sit'], [130, 'sit'], [670, 'look'], [1030, 'look'], [1510, 'nuzzle'],
@@ -87,7 +95,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
 
   const plans = {
     pet: { length: 4270, still: 1760, beat: 1370, render: pet,
-      assets: [...assets(petPoses), 'reach', 'cup'], opening: 'Nemo 抬头看向你的手', reply: 'Nemo 眯着眼蹭了蹭你的手' },
+      assets: [...assets(petPoses), 'sleeve'], opening: 'Nemo 抬头看向你的手', reply: 'Nemo 眯着眼蹭了蹭你的手' },
     play: { length: 3540, still: 1720, beat: 1570, render: play,
       assets: assets(playPoses), opening: 'Nemo 盯住了滚过来的小球', reply: 'Nemo 伸出前爪扑向小球' },
     feed: { length: 4750, still: feedStillTime * 1000, beat: feedLandTime * 1000, render: offer,
@@ -180,19 +188,26 @@ function installNemoActivities(stage, hero, reducedMotion) {
       transform: box.direction === -1 ? 'scale(-1 1)' : '' });
   }
 
+  function joint(node, angle, x, y) {
+    assign(node, { transform: `rotate(${angle} ${x} ${y})` });
+  }
+
   function drawHand(hand) {
-    if (!hand || hand.alpha < .015) {
-      assign(handImage, { opacity: 0 });
-      return;
-    }
-    const { x, y, angle, name, alpha } = hand;
-    const material = drawings[name];
-    const w = hand.size ?? 342;
-    const h = w / material.ratio;
-    const [holdX, holdY] = material.anchor;
-    assign(handImage, { href: imageURL(name), x: x - w * holdX, y: y - h * holdY, width: w, height: h,
-      opacity: alpha,
-      transform: 'rotate(' + angle + ' ' + x + ' ' + y + ')' });
+    assign(caress, { opacity: hand?.alpha ?? 0 });
+    if (!hand || !hand.alpha) return;
+    const { x, y, angle, arm, pressure, bend, tip, size } = hand;
+    // Solve back from the pad, so curling the two finger joints never pulls
+    // the point of contact off the moving head. Pivots are in the 880 × 250 art.
+    const pad = new DOMMatrix()
+      .translateSelf(224, 96).rotateSelf(bend).translateSelf(121 - 224, 111 - 96)
+      .rotateSelf(tip).translateSelf(-121, -111)
+      .transformPoint({ x: 37, y: 169 });
+    assign(palm, { transform: `translate(${x} ${y}) rotate(${angle}) scale(${size / 880}) translate(${-pad.x} ${-pad.y})` });
+    joint(fingerBase, bend, 224, 96);
+    joint(fingerTips, tip, 121, 111);
+    joint(thumb, -4 + 8 * pressure, 249, 181);
+    joint(sleeve, arm - angle, 415, 157);
+    assign(contactShade, { cx: x + 24, cy: y - 2, opacity: pressure * .8 });
   }
 
   function drawFeedingProp(node, prop) {
@@ -246,11 +261,16 @@ function installNemoActivities(stage, hero, reducedMotion) {
     });
     assign(toy, { opacity: ball?.alpha ?? 0, transform: ball ? 'translate(' + ball.x + ' ' + ball.y + ') rotate(' + ball.spin + ')' : '' });
     assign(toyShadow, { cx: ball?.x ?? 0, opacity: ball ? ball.alpha * clamp(1 - (baseline - 36 - ball.y) / 150, .28, 1) : 0 });
-    if (bowl) assign(bowlArt, { href: imageURL('feedingBowl') });
     drawFeedingProp(foodBowl, bowl);
     assign(bowlShadow, { opacity: bowl?.shadow ?? 0 });
     const grip = hand?.name === 'bowlGrip' ? hand : undefined;
-    if (grip) assign(bowlSleeve, { href: imageURL('sleeve') });
+    if (grip) {
+      joint(bowlSleeve, grip.arm - grip.angle, 530, 247);
+      joint(gripThumb, grip.thumb, 407, 183);
+      joint(gripFingers, grip.fingers, 315, 278);
+      joint(farFingers, grip.fingers, 315, 278);
+    }
+    drawFeedingProp(openHand, grip && { ...grip, alpha: grip.alpha * grip.open });
     drawFeedingProp(bowlGrip, grip);
     drawHand(grip ? undefined : hand);
     stage.classList.add('is-animated');
@@ -272,41 +292,55 @@ function installNemoActivities(stage, hero, reducedMotion) {
     return [box.x + box.w * x, box.y + box.h * y];
   }
 
+  // Time-weighted Hermite interpolation keeps velocity continuous at the
+  // landmarks, even during the fast section where Nemo raises his head.
+  function sampleCaress(time) {
+    const points = NEMO_PET_CLIP.caress;
+    const i = points.findIndex(([at]) => at >= time);
+    if (i <= 0) return points[i === 0 ? 0 : points.length - 1];
+    const a = points[i - 1], b = points[i];
+    const prev = points[i - 2] ?? a, next = points[i + 1] ?? b;
+    const duration = b[0] - a[0];
+    const t = (time - a[0]) / duration;
+    return a.map((value, k) => {
+      const enter = (b[k] - prev[k]) * duration / (b[0] - prev[0]);
+      const exit = (next[k] - value) * duration / (next[0] - a[0]);
+      return mix(value, b[k], t * t * (3 - 2 * t)) + t * (1 - t) * mix(enter, -exit, t);
+    });
+  }
+
+  function caressHand(time, manual, x, y, angle, contact, reach, size) {
+    const dx = clamp(manual.x, -46, 46) * reach;
+    const dy = clamp(manual.y, -30, 32) * reach;
+    const pressure = clamp(contact + dy / 95, 0, 1);
+    // The fingers uncurl as they meet the fur. The distal joints follow last.
+    const bend = -8 + 17 * pressure - dx * .07;
+    const tip = -7 + 14 * pressure * pressure + dx * .055;
+    const arm = -23 + 14 * ease(2, 3.2, time) - 5 * pressure;
+    return {
+      x: mix((scene?.right ?? 1100) + 60, x, reach) + dx,
+      y: y - 100 * (1 - reach) + dy * .32,
+      angle: angle + dx * .08 - dy * .15, arm, pressure, bend, tip, size,
+      alpha: ease(0, .36, reach),
+    };
+  }
+
   function pet(t, run) {
     const shot = poseAt(petPoses, t);
-    const reach = ease(30, 1020, t) * (1 - ease(3160, 4160, t));
-    const touch = ease(870, 1330, t) * reach;
     const [x, y] = contact(shot, 'crown');
-    const wave = Math.sin((t - 920) / 1080 * Math.PI * 2);
-    shot.hand = {
-      name: t >= 985 && t < 3330 ? 'cup' : 'reach',
-      x: mix((scene?.right ?? 1100) + 50, x, reach) + (wave * 39 + run.manual.x) * touch,
-      y: y - 145 * (1 - reach) + (wave * 15 + run.manual.y) * touch,
-      angle: mix(-27, 9, reach) + (wave * 14 + run.manual.x / 7) * touch,
-      alpha: ease(45, 400, t) * (1 - ease(3730, 4230, t)),
-      size: 342,
-    };
+    const reach = ease(30, 1020, t) * (1 - ease(3160, 4160, t));
+    const stroke = ease(1020, 1730, t) - ease(1740, 2230, t) + ease(2270, 3030, t);
+    shot.hand = caressHand(t / 1000, run.manual, x + 42 - 107 * stroke,
+      y + 10 * stroke - 33 * (1 - stroke), -17 + 10 * stroke, reach * (.28 + .7 * stroke), reach, 615);
     return shot;
   }
 
   function petVideoHand(time, manual) {
-    const { forehead, width, height, floorOffset } = NEMO_PET_CLIP;
-    const index = forehead.findIndex(([at]) => at > time);
-    const a = index < 0 ? forehead[forehead.length - 1] : forehead[Math.max(0, index - 1)];
-    const b = index < 0 ? a : forehead[index];
-    const t = a === b ? 0 : progress(a[0], b[0], time);
-    const x = center + width * (.5 - mix(a[1], b[1], t) / 672);
-    const y = baseline + floorOffset - height + mix(a[2], b[2], t) * height / 510;
-    const reach = ease(.54, 1.66, time) * (1 - ease(3.74, 4.68, time));
-    const stroke = 18 * (ease(1.72, 2.26, time) - ease(2.45, 3.13, time));
-    const lift = ease(2.42, 3.2, time) * (1 - ease(3.7, 4.25, time));
-    return {
-      name: 'sleeve', size: sleeveWidth,
-      x: mix(scene.right + 54, x - stroke + clamp(manual.x, -38, 38), reach),
-      y: y - 126 * (1 - reach) + clamp(manual.y, -19, 20) * reach,
-      angle: mix(-25, -18 + 7 * ease(1.72, 2.55, time) - 34 * lift, reach) + clamp(manual.x, -38, 38) / 7,
-      alpha: ease(.48, .9, time) * (1 - ease(4.2, 4.72, time)),
-    };
+    const { width, height, floorOffset } = NEMO_PET_CLIP;
+    const [, x, y, pitch, pressure] = sampleCaress(time);
+    const reach = ease(.34, 1.14, time) * (1 - ease(3.84, 4.58, time));
+    return caressHand(time, manual, center + width * (x / 672 - .5),
+      baseline + floorOffset - height + y * height / 510, pitch, pressure, reach, 555);
   }
 
   function feedVideoProps(time) {
@@ -316,22 +350,30 @@ function installNemoActivities(stage, hero, reducedMotion) {
   }
 
   function feedProps(time, sniffX, sniffY) {
-    const outside = (scene?.right ?? 1100) + 128;
-    const reach = ease(.18, 1.27, time);
+    const outside = (scene?.right ?? 1100) + 155;
+    const reach = ease(.18, 1.35, time);
+    const offer = ease(1.18, 1.77, time) - ease(1.86, 2.36, time);
     const lower = ease(feedLowerTime, feedLandTime, time);
-    const withdraw = ease(feedLandTime + .08, 4.36, time);
-    const x = mix(outside, mix(sniffX, center + 165, lower), reach);
-    const y = mix(sniffY + 123 * (1 - reach), baseline - 8, lower);
-    const angle = mix(mix(5, -2, reach), 0, lower);
-    const alpha = reach > 0 ? 1 : 0;
-    const gripX = mix(x, outside, withdraw);
-    // Slide the palm out from under the bowl before lifting it.
-    const release = ease(feedLandTime + .08, 3.36, time);
-    const lift = ease(200, 380, gripX - x);
+    // Reach in an arc, pause under the muzzle, then bring the bowl around
+    // the front paw. Keep the rim almost level while the forearm pivots.
+    const x = mix(outside, mix(sniffX, center + 165, lower), reach)
+      - 23 * offer + 96 * Math.sin(Math.PI * lower);
+    const y = mix(sniffY + 134 * (1 - reach) - 62 * Math.sin(Math.PI * reach) - 18 * offer, baseline - 8, lower);
+    const angle = mix(4 - 5 * reach - 2 * offer + 2 * Math.sin(Math.PI * lower), 0, lower);
+    const alpha = ease(0, .22, reach);
+    const release = ease(feedLandTime - .04, 3.36, time);
+    const slide = ease(3.18, 3.67, time);
+    const lift = ease(3.53, 4.23, time);
+    const withdraw = ease(3.57, 4.35, time);
+    const clearance = 243;
+    const gripX = x + clearance * slide + (outside - x - clearance) * withdraw;
+    const arm = -17 + 19 * reach + 4 * offer - 31 * lower + 16 * lift;
     return {
       bowl: { x, y, angle, alpha, landed: time >= feedLandTime, shadow: ease(.9, 1, lower) },
-      hand: { name: 'bowlGrip', x: gripX, y: y + 12 * release - 108 * lift,
-        angle: angle - 12 * lift, alpha: alpha * (1 - ease(4.07, 4.36, time)) },
+      hand: { name: 'bowlGrip', x: gripX, y: y - 6 + 16 * release - 177 * lift,
+        angle: angle - 3 * release - 14 * slide + 10 * lift, arm,
+        thumb: 15 * release - 23 * slide, fingers: -3 * release + 13 * slide + 4 * lift, open: release,
+        alpha: alpha * (1 - ease(4.02, 4.31, time)) },
     };
   }
 
@@ -544,7 +586,9 @@ function installNemoActivities(stage, hero, reducedMotion) {
     }
     const previous = lastPaint?.frame;
     const changed = frame?.image !== previous?.image || frame?.slot !== previous?.slot;
-    if (!frame || (changed && !paint({ a: pose, frame, ...props?.(time, run.manual) }, now))) {
+    // Keep the fingers responsive between 24 fps dog frames. The canvas
+    // renderer already skips drawing when the frame and size are unchanged.
+    if (!frame || ((changed || props) && !paint({ a: pose, frame, ...props?.(time, run.manual) }, now))) {
       playbackFailed(run);
       return;
     }
@@ -593,6 +637,21 @@ function installNemoActivities(stage, hero, reducedMotion) {
     if (frames) return { frames, time: 0 };
   }
 
+  function prepareProps(kind) {
+    if (kind !== 'feed' && kind !== 'pet') return;
+    // WebKit may not repaint a <use> when a referenced image loads later.
+    // Direct image nodes share the same URL and are populated only on demand.
+    const groups = kind === 'feed' ? [foodBowl, bowlGrip] : [caress];
+    for (const group of groups) {
+      for (const image of group.querySelectorAll('image[data-art]')) {
+        assign(image, { href: imageURL(image.dataset.art) });
+      }
+    }
+    if (kind === 'feed' && !reducedMotion.matches) {
+      assign(find('#nemo-open-hand-art'), { href: imageURL('empty') });
+    }
+  }
+
   async function start(kind) {
     if (kind === active?.kind) {
       finish(active);
@@ -605,11 +664,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     drag = undefined;
     selectControl();
     status.textContent = run.clip.opening;
-    // Fetch only the props for the selected action, alongside the first frames.
-    if (kind === 'pet' || kind === 'feed') {
-      assign(handImage, { href: imageURL('sleeve') });
-      if (kind === 'feed') assign(bowlArt, { href: imageURL('feedingBowl') });
-    }
+    prepareProps(kind);
     showPortrait();
 
     if (reducedMotion.matches) {
