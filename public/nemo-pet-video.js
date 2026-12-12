@@ -81,22 +81,45 @@ function loadNemoSource(video, source, signal) {
     if (signal.aborted) return resolve(false);
     // A cold download can take longer than the first frame on a replay.
     // Give it time while data is arriving, with a hard limit for stalled decoders.
-    const timeout = setTimeout(failed, 12000);
+    const requested = performance.now();
+    const timeout = setTimeout(deadline, 12000);
+    let firstFrame;
+    let bufferLimit;
     let stalled;
     function progress() {
       clearTimeout(stalled);
-      stalled = setTimeout(failed, 4500);
+      stalled = setTimeout(deadline, 4500);
+      if (firstFrame) loaded();
     }
     function complete(ready) {
       clearTimeout(timeout);
       clearTimeout(stalled);
+      clearTimeout(bufferLimit);
       video.removeEventListener('progress', progress);
       video.removeEventListener('loadeddata', loaded);
       video.removeEventListener('error', failed);
       signal.removeEventListener('abort', aborted);
       resolve(ready);
     }
-    function loaded() { complete(true); }
+    function loaded() {
+      const now = performance.now();
+      const end = video.buffered.length ? video.buffered.end(0) : 0;
+      if (now - requested < 450 || end >= NEMO_CLIP_DURATION - .05 ||
+          video.networkState !== HTMLMediaElement.NETWORK_LOADING) return complete(true);
+      // On a slow cold start, estimate delivery from the growing buffer.
+      // Leave a second of margin for jitter, but bound the wait for a first play.
+      if (!firstFrame) {
+        firstFrame = { at: now, end };
+        bufferLimit = setTimeout(deadline, 4500);
+        return;
+      }
+      const elapsed = (now - firstFrame.at) / 1000;
+      const rate = (end - firstFrame.end) / Math.max(elapsed, .1);
+      if (end >= NEMO_CLIP_DURATION / 2 && end + rate * (NEMO_CLIP_DURATION - 1) >= NEMO_CLIP_DURATION) {
+        complete(true);
+      }
+    }
+    function deadline() { complete(Boolean(firstFrame) && !video.error); }
     function failed() { complete(false); }
     function aborted() {
       complete(false);
