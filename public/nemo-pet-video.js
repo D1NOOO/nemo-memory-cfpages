@@ -29,8 +29,30 @@ const NEMO_SHEET_ROWS = 3;
 const NEMO_OPENING_FRAMES = NEMO_SHEET_COLUMNS * NEMO_OPENING_ROWS;
 const NEMO_SHEET_FRAMES = NEMO_SHEET_COLUMNS * NEMO_SHEET_ROWS;
 const NEMO_FRAME_COUNT = NEMO_FRAME_RATE * NEMO_CLIP_DURATION;
+const NEMO_SHEET_COUNT = 1 + Math.ceil((NEMO_FRAME_COUNT - NEMO_OPENING_FRAMES) / NEMO_SHEET_FRAMES);
 const NEMO_FRAME_VERSION = 10;
 const NEMO_SHEETS_AHEAD = 2;
+
+async function fetchNemoBlob(url, priority, timeout) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  // Don't wait for a whole file's download budget if the server doesn't reply.
+  let timer = setTimeout(abort, Math.min(8000, timeout));
+  try {
+    const response = await fetch(url, { priority, signal: controller.signal });
+    if (!response.ok) return;
+    if (timeout > 8000) {
+      clearTimeout(timer);
+      timer = setTimeout(abort, timeout);
+    }
+    const blob = await response.blob();
+    if (blob.size) return blob;
+  } catch {
+    // A failed background request must not prevent a later foreground retry.
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function createNemoVideo() {
   const { userAgent, platform, maxTouchPoints } = navigator;
@@ -52,18 +74,38 @@ function createNemoVideo() {
   return video;
 }
 
+let nemoAlphaSupported;
+
 function loadNemoVideo(video, name, version) {
   const source = 'assets/site/video/' + name + '.webm' + (version ? '?v=' + version : '');
-  let supportsAlpha;
+  let localSource;
+  let pending;
 
-  return async (signal) => {
-    if (supportsAlpha === false) return false;
-    const ready = await loadNemoSource(video, source, signal);
-    if (signal.aborted) return false;
-    if (ready) supportsAlpha ??= nemoVideoHasAlpha(video);
-    if (ready && supportsAlpha) return true;
+  async function prepare(background) {
+    // preload=auto may stop halfway through a hidden video. Keep one complete
+    // file per action for this page. Early clicks still start native streaming.
+    // Keep a native stream opened by an early click, even after a quick stop.
+    if (background && !localSource && !video.hasAttribute('src')) {
+      const blob = await fetchNemoBlob(source, 'low', 30000);
+      if (!blob) return false;
+      localSource = URL.createObjectURL(blob);
+    }
+    const ready = await loadNemoSource(video, localSource || source);
+    if (ready) nemoAlphaSupported ??= await checkNemoAlpha(video);
+    if (ready && nemoAlphaSupported) return true;
     unloadNemoVideo(video);
+    if (localSource) {
+      URL.revokeObjectURL(localSource);
+      localSource = undefined;
+    }
     return false;
+  }
+
+  return (background = false) => {
+    if (nemoAlphaSupported === false) return false;
+    // An action can be stopped or switched while its shared download continues.
+    pending ??= prepare(background).finally(() => { pending = undefined; });
+    return pending;
   };
 }
 
@@ -73,12 +115,11 @@ function unloadNemoVideo(video) {
   video.load();
 }
 
-function loadNemoSource(video, source, signal) {
+function loadNemoSource(video, source) {
   if (video.getAttribute('src') === source && !video.error && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
     return Promise.resolve(true);
   }
   return new Promise((resolve) => {
-    if (signal.aborted) return resolve(false);
     // A cold download can take longer than the first frame on a replay.
     // Give it time while data is arriving, with a hard limit for stalled decoders.
     const requested = performance.now();
@@ -98,7 +139,6 @@ function loadNemoSource(video, source, signal) {
       video.removeEventListener('progress', progress);
       video.removeEventListener('loadeddata', loaded);
       video.removeEventListener('error', failed);
-      signal.removeEventListener('abort', aborted);
       resolve(ready);
     }
     function loaded() {
@@ -121,19 +161,32 @@ function loadNemoSource(video, source, signal) {
     }
     function deadline() { complete(Boolean(firstFrame) && !video.error); }
     function failed() { complete(false); }
-    function aborted() {
-      complete(false);
-      unloadNemoVideo(video);
-    }
     progress();
     video.addEventListener('progress', progress);
     video.addEventListener('loadeddata', loaded);
     video.addEventListener('error', failed);
-    signal.addEventListener('abort', aborted, { once: true });
     video.preload = 'auto';
     video.src = source;
     video.load();
   });
+}
+
+async function checkNemoAlpha(video) {
+  const alpha = nemoVideoHasAlpha(video);
+  if (alpha !== undefined) return alpha;
+  // A hidden Chromium video can signal loadeddata before it has a drawable
+  // frame. Seek once to materialize it before choosing the WebP fallback.
+  await new Promise((resolve) => {
+    function finish() {
+      clearTimeout(timer);
+      video.removeEventListener('seeked', finish);
+      resolve();
+    }
+    const timer = setTimeout(finish, 750);
+    video.addEventListener('seeked', finish);
+    video.currentTime = 0;
+  });
+  return nemoVideoHasAlpha(video) ?? false;
 }
 
 function nemoVideoHasAlpha(video) {
@@ -151,7 +204,7 @@ function nemoVideoHasAlpha(video) {
       transparent ||= pixels[i] <= 5;
       opaque ||= pixels[i] >= 250;
     }
-    return transparent && opaque;
+    if (opaque) return transparent;
   } catch {
     return false;
   }
@@ -184,30 +237,50 @@ function loadNemoImage(source, { signal, priority = 'auto', timeout = 4500 } = {
   });
 }
 
-async function readNemoSheet(url, { signal, priority, timeout }) {
-  if (typeof createImageBitmap === 'function' && AbortSignal.timeout && AbortSignal.any) {
-    const deadline = AbortSignal.timeout(timeout);
-    const request = signal ? AbortSignal.any([signal, deadline]) : deadline;
-    let blob;
-    try {
-      const response = await fetch(url, { signal: request, priority });
-      if (!response.ok) return;
-      blob = await response.blob();
-    } catch { return; }
+// Keep compressed WebP data, not 360 decoded frames. The player still releases
+// each decoded sheet as soon as it moves to the next one.
+const nemoSheets = new Map();
+function nemoSheetURL(name, index) {
+  return `assets/site/video/frames-hd/${name}-${index}.webp?v=${NEMO_FRAME_VERSION}`;
+}
+
+function cacheNemoSheet(name, index, priority = 'low') {
+  const url = nemoSheetURL(name, index);
+  if (!nemoSheets.has(url)) {
+    const pending = fetchNemoBlob(url, priority, 6000).then((blob) => {
+      if (!blob) nemoSheets.delete(url);
+      return blob;
+    });
+    nemoSheets.set(url, pending);
+  }
+  return nemoSheets.get(url);
+}
+
+async function readNemoSheet(blob, { signal, priority, timeout }) {
+  if (typeof createImageBitmap === 'function') {
     try {
       const bitmap = await createImageBitmap(blob);
-      if (!request.aborted) return bitmap;
+      if (!signal.aborted) return bitmap;
       bitmap.close();
       return;
     } catch {}
   }
-  return loadNemoImage(url, { signal, priority, timeout }).catch(() => undefined);
+  const url = URL.createObjectURL(blob);
+  try {
+    return await loadNemoImage(url, { signal, priority, timeout }).catch(() => undefined);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 async function loadNemoSheet(name, index, options) {
-  const url = `assets/site/video/frames-hd/${name}-${index}.webp?v=${NEMO_FRAME_VERSION}`;
-  const image = await readNemoSheet(url, options);
-  if (!image) return;
+  const blob = await cacheNemoSheet(name, index, options.priority);
+  if (!blob || options.signal.aborted) return;
+  const image = await readNemoSheet(blob, options);
+  if (!image) {
+    if (!options.signal.aborted) nemoSheets.delete(nemoSheetURL(name, index));
+    return;
+  }
   const width = image.naturalWidth ?? image.width;
   const height = image.naturalHeight ?? image.height;
   const rows = index === 0 ? NEMO_OPENING_ROWS : NEMO_SHEET_ROWS;
@@ -215,12 +288,12 @@ async function loadNemoSheet(name, index, options) {
     return { image, width: width / NEMO_SHEET_COLUMNS, height: height / rows };
   }
   image.close?.();
+  nemoSheets.delete(nemoSheetURL(name, index));
 }
 
 async function loadNemoFrames(name, signal, time = 0) {
   const indexAt = (t) => Math.min(Math.floor(t * NEMO_FRAME_RATE), NEMO_FRAME_COUNT - 1);
   const sheetAt = (frame) => frame < NEMO_OPENING_FRAMES ? 0 : 1 + Math.floor((frame - NEMO_OPENING_FRAMES) / NEMO_SHEET_FRAMES);
-  const lastSheet = sheetAt(NEMO_FRAME_COUNT - 1);
 
   // Use a single resolution for the whole action, including retries. A network
   // estimate can change between the first click and replay even on the same Wi-Fi.
@@ -246,7 +319,7 @@ async function loadNemoFrames(name, signal, time = 0) {
   function bufferAhead() {
     // Give the opening sheet the connection first. After that, let both
     // upcoming sheets load in parallel, without keeping more decoded frames.
-    while (queuedThrough < lastSheet && queuedThrough < current + NEMO_SHEETS_AHEAD) {
+    while (queuedThrough < NEMO_SHEET_COUNT - 1 && queuedThrough < current + NEMO_SHEETS_AHEAD) {
       const index = ++queuedThrough;
       const sheet = {};
       sheet.ready = loadSheet(index).then((data) => {

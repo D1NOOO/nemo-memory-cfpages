@@ -426,11 +426,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     clearTimeout(stillTimer);
     clearTimeout(run.loadingTimer);
     run.controller.abort();
-    const video = run.playback?.video;
-    if (video) {
-      video.pause();
-      if (!video.ended && video.networkState === HTMLMediaElement.NETWORK_LOADING) unloadNemoVideo(video);
-    }
+    run.playback?.video?.pause();
   }
 
   function finish(run, interrupted = false) {
@@ -441,6 +437,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     selectControl();
     showPortrait();
     status.textContent = interrupted ? actionInterrupted : idleMessage;
+    warmActions();
   }
 
   async function showStill(run) {
@@ -635,7 +632,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     const { clip, controller: { signal } } = run;
     // Only an explicit data-saving preference selects the lightweight pose animation.
     if (navigator.connection?.saveData) return;
-    if (await clip.prepareVideo?.(signal)) return { video: clip.video };
+    if (await clip.prepareVideo?.()) return { video: clip.video };
     if (signal.aborted || !drawFrame) return;
     const frames = await loadNemoFrames(clip.source, signal);
     if (frames) return { frames, time: 0 };
@@ -644,7 +641,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
   function prepareProps(kind) {
     if (kind !== 'feed' && kind !== 'pet') return;
     // WebKit may not repaint a <use> when a referenced image loads later.
-    // Direct image nodes share the same URL and are populated only on demand.
+    // Direct image nodes share the same URL during warm-up and playback.
     const groups = kind === 'feed' ? [foodBowl, bowlGrip] : [caress];
     for (const group of groups) {
       for (const image of group.querySelectorAll('image[data-art]')) {
@@ -655,6 +652,66 @@ function installNemoActivities(stage, hero, reducedMotion) {
       assign(find('#nemo-open-hand-art'), { href: imageURL('empty') });
     }
   }
+
+  // Let the portrait and background finish first. Give an early interaction
+  // priority, then resume the queue when playback ends or the tab returns.
+  let canStartWarming = false;
+  let warming = false;
+  let warmed = false;
+  let retried = false;
+  function canWarm() {
+    return canStartWarming && !active && !reducedMotion.matches &&
+      !navigator.connection?.saveData && navigator.onLine !== false;
+  }
+
+  async function warmActions() {
+    if (warming || warmed || !canWarm()) return;
+    warming = true;
+    try {
+      prepareProps('pet');
+      prepareProps('feed');
+      const frameClips = [];
+      let missing = false;
+      for (const clip of Object.values(clips)) {
+        if (!canWarm()) return;
+        if (clip.prepareVideo && nemoAlphaSupported !== false) {
+          if (await clip.prepareVideo(true)) continue;
+          if (nemoAlphaSupported !== false) {
+            missing = true;
+            continue;
+          }
+        }
+        if (drawFrame) frameClips.push(clip);
+      }
+      // Fetch all three openings before the rest of any one animation.
+      for (let index = 0; index < NEMO_SHEET_COUNT && frameClips.length; index++) {
+        for (let i = 0; i < frameClips.length; i += NEMO_SHEETS_AHEAD) {
+          if (!canWarm()) return;
+          const batch = frameClips.slice(i, i + NEMO_SHEETS_AHEAD);
+          const sheets = await Promise.all(batch.map(clip => cacheNemoSheet(clip.source, index)));
+          if (sheets.some(sheet => !sheet)) missing = true;
+        }
+      }
+      warmed = !missing;
+      if (missing && !retried) {
+        retried = true;
+        setTimeout(warmActions, 5000);
+      }
+    } finally {
+      warming = false;
+    }
+  }
+
+  function afterPageLoad() {
+    setTimeout(() => {
+      canStartWarming = true;
+      warmActions();
+    }, 1200);
+  }
+  if (document.readyState === 'complete') afterPageLoad();
+  else window.addEventListener('load', afterPageLoad, { once: true });
+  window.addEventListener('online', warmActions);
+  navigator.connection?.addEventListener?.('change', warmActions);
 
   async function start(kind) {
     if (kind === active?.kind) {
@@ -812,6 +869,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
 
   window.addEventListener('resize', measure, { passive: true });
   function visibilityChanged() {
+    warmActions();
     if (!awake()) {
       const playback = active?.playback;
       if (playback) {
