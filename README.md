@@ -80,6 +80,12 @@ npx wrangler pages deploy ./public --project-name=nemo-memory --branch=main
 
 改了 `migrations/` 之后要先跑一次 `npx wrangler d1 migrations apply nemo-garden --remote`。
 
+## 从 Docker 版接续思念总数
+
+`0002_remembrance_baseline.sql` 只创建空表。切换时，在 D1 的 `remembrance_baseline` 中一次性记录旧站总数和同一时刻已有的 Pages 记录数。页面显示旧站总数加上此后新增的去重记录数。未导入时直接显示 D1 实际记录数。
+
+日常发布不重新导入，也不再请求旧站。迁移数据库时请同时保留 `remembrances` 和 `remembrance_baseline`。旧站公开接口只能提供总数，无法恢复 Docker 访客的去重记录。只导入总数后，旧站访客首次在 Pages 送出思念可能会再次计数。
+
 ## 本地开发
 
 ```powershell

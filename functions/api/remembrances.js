@@ -31,12 +31,16 @@ async function handleRemembrance(request, env) {
     headers['Set-Cookie'] = `nemo_remembrance=${visitor}; Path=/api/remembrances; Max-Age=31536000; HttpOnly; SameSite=Lax`;
   }
 
-  const [count, remembered] = await Promise.all([
-    env.DB.prepare('SELECT COUNT(*) AS count FROM remembrances').first(),
-    env.DB.prepare('SELECT 1 AS hit FROM remembrances WHERE visitor = ?').bind(visitor).first(),
-  ]);
+  // A one-time cutover snapshot replaces the initial Pages total. Only new
+  // unique visitors count after that. Read both values from the same snapshot.
+  const { count, remembered } = await env.DB.prepare(`
+    SELECT (SELECT COUNT(*) FROM remembrances) + COALESCE((
+             SELECT source_total - pages_total FROM remembrance_baseline WHERE id = 1
+           ), 0) AS count,
+           EXISTS(SELECT 1 FROM remembrances WHERE visitor = ?) AS remembered
+  `).bind(visitor).first();
 
-  return sendJson({ count: count.count, remembered: Boolean(remembered) }, 200, headers);
+  return sendJson({ count, remembered: Boolean(remembered) }, 200, headers);
 }
 
 export async function onRequest(context) {
