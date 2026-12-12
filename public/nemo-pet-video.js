@@ -33,20 +33,30 @@ const NEMO_SHEET_COUNT = 1 + Math.ceil((NEMO_FRAME_COUNT - NEMO_OPENING_FRAMES) 
 const NEMO_FRAME_VERSION = 10;
 const NEMO_SHEETS_AHEAD = 2;
 
-async function fetchNemoBlob(url, priority, timeout) {
+async function fetchNemoBlob(url, priority) {
   const controller = new AbortController();
-  const abort = () => controller.abort();
-  // Don't wait for a whole file's download budget if the server doesn't reply.
-  let timer = setTimeout(abort, Math.min(8000, timeout));
+  const stallLimit = priority === 'low' ? 12000 : 6000;
+  let timer;
+  function progress() {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), stallLimit);
+  }
   try {
+    progress();
     const response = await fetch(url, { priority, signal: controller.signal });
     if (!response.ok) return;
-    if (timeout > 8000) {
-      clearTimeout(timer);
-      timer = setTimeout(abort, timeout);
+    // A slow but healthy transfer can outlast a fixed deadline. Only time out
+    // when no more bytes arrive, retaining the browser's normal HTTP cache.
+    const reader = response.body?.getReader();
+    if (!reader) return await response.blob();
+    const chunks = [];
+    while (true) {
+      progress();
+      const { value, done } = await reader.read();
+      if (done) break;
+      chunks.push(value);
     }
-    const blob = await response.blob();
-    if (blob.size) return blob;
+    if (chunks.length) return new Blob(chunks, { type: response.headers.get('Content-Type') || '' });
   } catch {
     // A failed background request must not prevent a later foreground retry.
   } finally {
@@ -86,7 +96,7 @@ function loadNemoVideo(video, name, version) {
     // file per action for this page. Early clicks still start native streaming.
     // Keep a native stream opened by an early click, even after a quick stop.
     if (background && !localSource && !video.hasAttribute('src')) {
-      const blob = await fetchNemoBlob(source, 'low', 30000);
+      const blob = await fetchNemoBlob(source, 'low');
       if (!blob) return false;
       localSource = URL.createObjectURL(blob);
     }
@@ -247,7 +257,7 @@ function nemoSheetURL(name, index) {
 function cacheNemoSheet(name, index, priority = 'low') {
   const url = nemoSheetURL(name, index);
   if (!nemoSheets.has(url)) {
-    const pending = fetchNemoBlob(url, priority, 6000).then((blob) => {
+    const pending = fetchNemoBlob(url, priority).then((blob) => {
       if (!blob) nemoSheets.delete(url);
       return blob;
     });
