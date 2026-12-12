@@ -220,17 +220,16 @@ async function loadNemoFrames(name, signal, time = 0) {
 
   const sheets = new Map([[current, { data: first }]]);
   let queuedThrough = current;
-  let queue = Promise.resolve(true);
   function bufferAhead() {
-    // Download in order. Keeping two sheets ahead absorbs a slow request without delaying the opening frame.
+    // Give the opening sheet the connection first. After that, let both
+    // upcoming sheets load in parallel, without keeping more decoded frames.
     while (queuedThrough < lastSheet && queuedThrough < current + NEMO_SHEETS_AHEAD) {
       const index = ++queuedThrough;
       const sheet = {};
-      queue = queue.then((ready) => ready && !signal.aborted ? loadSheet(index) : null).then((data) => {
+      sheet.ready = loadSheet(index).then((data) => {
         sheet.data = data;
         return Boolean(data);
       });
-      sheet.ready = queue;
       sheets.set(index, sheet);
     }
   }

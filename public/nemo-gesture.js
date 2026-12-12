@@ -547,7 +547,11 @@ function installNemoActivities(stage, hero, reducedMotion) {
       playback.movingAt = now;
     }
     playback.movingAt ??= now;
-    if (now - playback.movingAt > 2200) {
+    // A slow network can pause the clock while the original clip is still
+    // downloading. Don't start a second download for the same motion.
+    const buffering = video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA &&
+      video.networkState === HTMLMediaElement.NETWORK_LOADING;
+    if (now - playback.movingAt > (buffering ? 4500 : 2200)) {
       replaceVideo(run);
       return;
     }
